@@ -112,7 +112,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const path = url.pathname;
 
-    if (path === "/api/health") return json({ ok: true, v: 7 });
+    if (path === "/api/health") return json({ ok: true, v: 8 });
 
     // Telegram webhook (protected by secret header)
     if (path === "/api/telegram" && request.method === "POST") {
@@ -123,6 +123,8 @@ export default {
         return new Response("ok");
       } catch (e) {
         console.error("webhook error", e && e.message);
+        // Keep the last exception visible in /api/setup?info=1 (handy on a phone)
+        if (env.RL) { try { await env.RL.put("last_error", String((e && e.message) || e).slice(0, 300), { expirationTtl: 86400 }); } catch (x) { /* ignore */ } }
         return new Response("error", { status: 500 });
       }
     }
@@ -133,8 +135,9 @@ export default {
       // /api/setup?info=1 -> read-only diagnostics (webhook status from Telegram, no secrets)
       if (url.searchParams.has("info")) {
         const r = await tg(env, "getWebhookInfo", {});
+        const exception = env.RL ? await env.RL.get("last_error") : null;
         const i = r.result || {};
-        return json({ ok: r.ok, url: i.url, pending: i.pending_update_count, last_error: i.last_error_message || null, last_error_date: i.last_error_date || null, allowed: i.allowed_updates || "default (no callback_query!)" });
+        return json({ ok: r.ok, url: i.url, pending: i.pending_update_count, last_error: i.last_error_message || null, last_error_date: i.last_error_date || null, allowed: i.allowed_updates || "default (no callback_query!)", exception });
       }
       if (env.RL) {
         if (await env.RL.get("setup:lock")) return json({ error: "try_again_in_a_minute" }, 429);
