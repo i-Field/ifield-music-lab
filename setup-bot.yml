@@ -1,0 +1,24 @@
+# Manual one-click: connects the Telegram webhook, commands, name, description
+# and Mini App button. BOT_TOKEN stays only in Cloudflare.
+#
+# GitHub -> Settings -> Secrets and variables -> Actions -> New repository secret:
+#   WORKER_URL      e.g. https://ifield-api.<subdomain>.workers.dev   (no trailing slash)
+#   WEBHOOK_SECRET  the same value as the WEBHOOK_SECRET secret in Cloudflare
+
+name: Setup Telegram bot
+
+on:
+  workflow_dispatch:
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Worker /api/setup
+        env:
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer $WEBHOOK_SECRET" \
+            "$WORKER_URL/api/setup"
