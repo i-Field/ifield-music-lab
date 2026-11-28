@@ -1,16 +1,20 @@
-
 <!DOCTYPE html>
 <html lang="uk">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#030a14">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#070b16" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)">
   <meta name="description" content="iField Music Lab — Your Music. Your Universe.">
   <title>iField Music Lab</title>
   <link rel="icon" href="assets/ifield-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
+
+<noscript><div class="noscript">Для роботи студії потрібен JavaScript. Увімкни його в налаштуваннях браузера.</div></noscript>
 
 <header class="topbar">
   <a class="brand" href="#">
@@ -45,7 +49,7 @@
 
         <label>
           Назва треку
-          <input id="title" type="text" placeholder="Між нами небо">
+          <input id="title" type="text" placeholder="Між нами небо" autocomplete="off" required>
         </label>
 
         <label>
@@ -74,7 +78,7 @@
 
         <label>
           Темп · BPM
-          <input id="bpm" type="number" min="50" max="200" value="120">
+          <input id="bpm" type="number" inputmode="numeric" min="50" max="200" value="120">
         </label>
 
         <label>
@@ -100,28 +104,23 @@
 
         <label class="wide">
           Інструменти та звучання
-          <input id="instruments" type="text"
-            placeholder="Бандура, трембіта, синтезатори...">
+          <input id="instruments" type="text" placeholder="Бандура, трембіта, синтезатори...">
         </label>
 
         <label class="wide">
           Ідея та сюжет
-          <textarea id="idea" rows="4"
-            placeholder="Про що твоя музика? Яку історію вона розповість?"></textarea>
+          <textarea id="idea" rows="4" placeholder="Про що твоя музика? Яку історію вона розповість?"></textarea>
         </label>
 
         <label class="wide">
           Текст пісні (необов'язково)
-          <textarea id="lyrics" rows="5"
-            placeholder="Встав власний текст..."></textarea>
+          <textarea id="lyrics" rows="5" placeholder="Встав власний текст..."></textarea>
         </label>
 
       </div>
 
       <div class="actions">
-        <button type="button" class="button primary" id="generate">
-          ✦ Створити Music DNA
-        </button>
+        <button type="button" class="button primary" id="generate">✦ Створити Music DNA</button>
         <button type="button" class="button" id="save">Зберегти</button>
         <button type="button" class="button" id="load">Завантажити</button>
         <button type="reset" class="button">Очистити</button>
@@ -138,12 +137,9 @@
     <div class="studio">
       <pre id="promptOutput" class="output"></pre>
       <div class="actions">
-        <button class="button primary" id="copy" type="button">
-          Копіювати промпт
-        </button>
-        <button class="button" id="export" type="button">
-          Експорт паспорта TXT
-        </button>
+        <button class="button primary" id="copy" type="button">Копіювати промпт</button>
+        <button class="button" id="share" type="button" hidden>Поділитися</button>
+        <button class="button" id="export" type="button">Експорт паспорта TXT</button>
       </div>
     </div>
   </section>
@@ -183,7 +179,7 @@
   <span>Your Music. Your Rights. Our Creative Technology.</span>
 </footer>
 
-<div id="toast" class="toast" role="status"></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="app.js"></script>
 </body>
