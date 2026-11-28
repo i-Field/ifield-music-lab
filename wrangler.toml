@@ -1,6 +1,5 @@
 name = "ifield-music-lab"
-
-main = "worker.js"
+main = "worker/src/index.js"
 compatibility_date = "2026-11-01"
 keep_vars = true
 
