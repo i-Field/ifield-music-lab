@@ -6,13 +6,14 @@
 // PRICING MODEL (keep margin >= 5x):
 //   1 credit = 1 AI enhancement. Worst-case Gemini cost ~ $0.002 per call (paid tier estimate;
 //   $0 on the free tier but capped by GLOBAL_DAILY_CAP). 1 Star nets ~ $0.013 after store fees.
-//   Cheapest pack: 150 credits for 250 Stars = $3.25 net -> $0.0217/credit (>10x cost).
+//   Cheapest pack: 5500 credits for 10000 Stars = $130 net -> $0.0236/credit (>10x cost).
 //   If you add audio generation later, add a separate cost constant and re-price.
 
 const PACKS = {
-  s: { stars: 25, credits: 10 },
-  m: { stars: 100, credits: 50 },
-  l: { stars: 250, credits: 150 }
+  s:  { stars: 100,   credits: 40 },    // 2.50 stars/credit
+  m:  { stars: 500,   credits: 220 },   // 2.27
+  l:  { stars: 1000,  credits: 480 },   // 2.08
+  xl: { stars: 10000, credits: 5500 }   // 1.82  (worst case still ~12x the AI cost)
 };
 const ENHANCE_COST = 1;
 const PER_MINUTE = 4;
@@ -27,7 +28,7 @@ const M = {
     welcome: "🎵 Ласкаво просимо до iField Music Lab!\nYour Music. Your Universe.\n\nТут твоя ідея стає музичною концепцією:\n• обери жанр, настрій і звучання\n• покращ ідею за допомогою AI\n• забери Music DNA — готовий промпт для генерації\n\n🎁 Нові користувачі отримують 3 безкоштовні кредити.\n\nНатисни «Відкрити студію», щоб почати.",
     open: "Відкрити студію", buy: "Купити кредити ⭐",
     balance: "Баланс: {n} кредитів.\nОбери пакет (оплата в Telegram Stars).\n\nУмови: /terms · Підтримка платежів: /paysupport",
-    pack: "{c} кредитів — {s} ⭐",
+    pack: "⭐ {s} — {c} кредитів",
     paid: "✅ Оплата отримана: +{c} кредитів.\n\nID платежу (для підтримки):\n{id}",
     invTitle: "{c} кредитів", invDesc: "Кредити для AI-функцій iField Music Lab ({c} шт.)",
     paysupport: "Підтримка платежів.\n\nЯкщо кредити не зараховано або потрібне повернення, напиши сюди ID платежу (його надіслано після оплати) та опиши проблему. Ми розглянемо звернення й за потреби повернемо Stars.",
@@ -42,7 +43,7 @@ const M = {
     welcome: "🎵 Welcome to iField Music Lab!\nYour Music. Your Universe.\n\nTurn your idea into a music concept:\n• pick genre, mood and sound\n• improve the idea with AI\n• get your Music DNA — a ready-to-use generation prompt\n\n🎁 New users get 3 free credits.\n\nTap “Open studio” to begin.",
     open: "Open studio", buy: "Buy credits ⭐",
     balance: "Balance: {n} credits.\nChoose a pack (paid with Telegram Stars).\n\nTerms: /terms · Payment support: /paysupport",
-    pack: "{c} credits — {s} ⭐",
+    pack: "⭐ {s} — {c} credits",
     paid: "✅ Payment received: +{c} credits.\n\nPayment ID (for support):\n{id}",
     invTitle: "{c} credits", invDesc: "Credits for iField Music Lab AI features ({c})",
     paysupport: "Payment support.\n\nIf credits were not added or you need a refund, send the payment ID here (it was sent after payment) and describe the problem. We will review it and refund Stars if needed.",
@@ -57,7 +58,7 @@ const M = {
     welcome: "🎵 Добро пожаловать в iField Music Lab!\nYour Music. Your Universe.\n\nЗдесь твоя идея становится музыкальной концепцией:\n• выбери жанр, настроение и звучание\n• улучши идею с помощью AI\n• забери Music DNA — готовый промпт для генерации\n\n🎁 Новые пользователи получают 3 бесплатных кредита.\n\nНажми «Открыть студию», чтобы начать.",
     open: "Открыть студию", buy: "Купить кредиты ⭐",
     balance: "Баланс: {n} кредитов.\nВыбери пакет (оплата в Telegram Stars).\n\nУсловия: /terms · Поддержка платежей: /paysupport",
-    pack: "{c} кредитов — {s} ⭐",
+    pack: "⭐ {s} — {c} кредитов",
     paid: "✅ Оплата получена: +{c} кредитов.\n\nID платежа (для поддержки):\n{id}",
     invTitle: "{c} кредитов", invDesc: "Кредиты для AI-функций iField Music Lab ({c} шт.)",
     paysupport: "Поддержка платежей.\n\nЕсли кредиты не зачислены или нужен возврат, напиши сюда ID платежа (он пришёл после оплаты) и опиши проблему. Мы рассмотрим обращение и при необходимости вернём Stars.",
@@ -69,6 +70,8 @@ const M = {
     cmds: { start: "Открыть студию", buy: "Баланс и покупка кредитов", paysupport: "Поддержка платежей", terms: "Условия использования", privacy: "Конфиденциальность", deletedata: "Удалить мои данные" }
   }
 };
+
+const BACK = { uk: "← Назад", en: "← Back", ru: "← Назад" };
 
 const langOf = (u) => {
   const c = String((u && u.language_code) || "").toLowerCase();
@@ -109,7 +112,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const path = url.pathname;
 
-    if (path === "/api/health") return json({ ok: true, v: 6 });
+    if (path === "/api/health") return json({ ok: true, v: 7 });
 
     // Telegram webhook (protected by secret header)
     if (path === "/api/telegram" && request.method === "POST") {
@@ -259,11 +262,26 @@ async function onCallback(env, cq) {
   await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
   const lang = langOf(cq.from);
   const data = String(cq.data || "");
+  const chat = cq.message && cq.message.chat ? cq.message.chat.id : cq.from.id;
+  const mid = cq.message && cq.message.message_id;
+
+  // Edit the current message in place (clean chat); fall back to a new message
+  const show = async (text, markup) => {
+    if (mid) {
+      const r = await tg(env, "editMessageText", { chat_id: chat, message_id: mid, text, reply_markup: markup });
+      if (r.ok) return;
+    }
+    await send(env, chat, text, markup);
+  };
+
+  if (data === "menu:home") return show(tr(lang, "welcome"), homeKeyboard(env, lang));
+
   if (data === "menu:buy") {
     let n = "—";
     try { n = (await upsertUser(env, cq.from)).credits; } catch (e) { console.error("menu:buy/db", e && e.message); }
-    return send(env, cq.from.id, tr(lang, "balance", { n }), buyKeyboard(lang));
+    return show(tr(lang, "balance", { n }), buyKeyboard(lang));
   }
+
   if (!data.startsWith("buy:")) return;
   const packId = data.slice(4);
   const pack = PACKS[packId];
@@ -279,10 +297,7 @@ async function onCommand(env, msg) {
   const lang = langOf(msg.from);
 
   if (cmd === "/start") {
-    const webapp = env.WEBAPP_URL || "https://i-field.github.io/ifield-music-lab/";
-    const reply = await send(env, chat, tr(lang, "welcome"), {
-      inline_keyboard: [[{ text: tr(lang, "open"), web_app: { url: webapp } }], [{ text: tr(lang, "buy"), callback_data: "menu:buy" }]]
-    });
+    const reply = await send(env, chat, tr(lang, "welcome"), homeKeyboard(env, lang));
     try { await upsertUser(env, msg.from); } catch (e) { console.error("start/db", e && e.message); }
     return reply;
   }
@@ -332,12 +347,22 @@ async function onCommand(env, msg) {
   }
 }
 
-function buyKeyboard(lang) {
+function homeKeyboard(env, lang) {
+  const webapp = env.WEBAPP_URL || "https://i-field.github.io/ifield-music-lab/";
   return {
-    inline_keyboard: Object.entries(PACKS).map(([id, p]) => [
-      { text: tr(lang, "pack", { c: p.credits, s: p.stars }), callback_data: "buy:" + id }
-    ])
+    inline_keyboard: [
+      [{ text: tr(lang, "open"), web_app: { url: webapp } }],
+      [{ text: tr(lang, "buy"), callback_data: "menu:buy" }]
+    ]
   };
+}
+
+function buyKeyboard(lang) {
+  const rows = Object.entries(PACKS).map(([id, p]) => [
+    { text: tr(lang, "pack", { c: p.credits, s: p.stars }), callback_data: "buy:" + id }
+  ]);
+  rows.push([{ text: BACK[lang], callback_data: "menu:home" }]);
+  return { inline_keyboard: rows };
 }
 
 function invoiceFields(uid, packId, pack, lang) {
