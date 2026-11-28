@@ -117,7 +117,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const path = url.pathname;
 
-    if (path === "/api/health") return json({ ok: true, v: 9 });
+    if (path === "/api/health") return json({ ok: true, v: 10 });
 
     // Telegram webhook (protected by secret header)
     if (path === "/api/telegram" && request.method === "POST") {
@@ -282,6 +282,11 @@ async function onCallback(env, cq) {
     await send(env, chat, text, markup);
   };
 
+  if (data.startsWith("adm:")) {
+    if (!env.ADMIN_ID || String(cq.from.id) !== String(env.ADMIN_ID)) return; // silently ignore everyone else
+    return onAdminCallback(env, cq, show, chat, mid);
+  }
+
   if (data === "menu:home") return show(tr(lang, "welcome"), homeKeyboard(env, lang));
 
   if (data === "menu:buy") {
@@ -330,28 +335,27 @@ async function onCommand(env, msg) {
   const isAdmin = env.ADMIN_ID && String(msg.from.id) === String(env.ADMIN_ID);
 
   if (cmd === "/refund" && isAdmin) {
-    const charge = parts[1];
-    if (!charge) return send(env, chat, "Usage: /refund <charge_id>");
-    const pay = await env.DB.prepare("SELECT tg_id, credits, refunded FROM payments WHERE charge_id = ?").bind(charge).first();
-    if (!pay) return send(env, chat, "Payment not found.");
-    if (pay.refunded) return send(env, chat, "Already refunded.");
-    const r = await tg(env, "refundStarPayment", { user_id: pay.tg_id, telegram_payment_charge_id: charge });
-    if (!r.ok) return send(env, chat, "Telegram refused: " + (r.description || "error"));
-    await env.DB.batch([
-      env.DB.prepare("UPDATE payments SET refunded = 1 WHERE charge_id = ?").bind(charge),
-      env.DB.prepare("UPDATE users SET credits = MAX(0, credits - ?) WHERE tg_id = ?").bind(pay.credits, pay.tg_id)
-    ]);
-    return send(env, chat, "Refunded. Credits removed from the user's balance.");
+    if (!parts[1]) return send(env, chat, "Использование: /refund <charge_id>");
+    return send(env, chat, await refundPayment(env, parts[1]));
   }
 
-  if (cmd === "/stats" && isAdmin) {
-    const [u, e, s] = await Promise.all([
-      env.DB.prepare("SELECT COUNT(*) AS c FROM users").first(),
-      env.DB.prepare("SELECT COUNT(*) AS c FROM usage WHERE created_at >= date('now')").first(),
-      env.DB.prepare("SELECT COALESCE(SUM(stars),0) AS s, COUNT(*) AS c FROM payments WHERE refunded = 0").first()
-    ]);
-    return send(env, chat,
-      `Users: ${u.c}\nAI calls today: ${e.c}\nPaid orders: ${s.c}\nStars earned: ${s.s} (≈ $${(s.s * 0.013).toFixed(2)} net, before 21-day hold)`);
+  if (cmd === "/stats" && isAdmin) return send(env, chat, await statsText(env));
+
+  // Secret admin panel: only the ADMIN_ID ever gets a reply to /admin
+  if (cmd === "/admin" && isAdmin) return send(env, chat, "🔐 Админ-панель", adminKeyboard());
+
+  // Grant (or remove, with a negative number) credits: /give <user_id> <n>
+  if (cmd === "/give" && isAdmin) {
+    const id = parts[1];
+    const n = parseInt(parts[2], 10);
+    if (!/^\d+$/.test(id || "") || !Number.isInteger(n) || n === 0 || Math.abs(n) > 100000) {
+      return send(env, chat, "Использование: /give <user_id> <число>\nПример: /give 123456789 20");
+    }
+    const r = await env.DB.prepare("UPDATE users SET credits = MAX(0, credits + ?) WHERE tg_id = ?").bind(n, Number(id)).run();
+    if (r.meta.changes !== 1) return send(env, chat, "Пользователь не найден (он должен хотя бы раз запустить бота).");
+    const row = await env.DB.prepare("SELECT credits FROM users WHERE tg_id = ?").bind(Number(id)).first();
+    await env.DB.prepare("INSERT INTO usage (tg_id, action, cost) VALUES (?, 'admin_grant', ?)").bind(Number(id), -n).run();
+    return send(env, chat, `Готово. Баланс пользователя ${id}: ${row.credits}`);
   }
 
   // Admin -> user reply: /say <user_id> <text>
@@ -419,6 +423,20 @@ async function setupBot(env, origin) {
     })).ok;
     out["short_" + lang] = (await tg(env, "setMyShortDescription", { short_description: M[lang].short, ...L })).ok;
     out["desc_" + lang] = (await tg(env, "setMyDescription", { description: M[lang].desc, ...L })).ok;
+  }
+  if (env.ADMIN_ID) {
+    out.admin_commands = (await tg(env, "setMyCommands", {
+      commands: [
+        { command: "admin", description: "🔐 Админ-панель" },
+        { command: "stats", description: "Статистика" },
+        { command: "give", description: "Выдать кредиты" },
+        { command: "say", description: "Ответить пользователю" },
+        { command: "refund", description: "Вернуть платёж" },
+        { command: "start", description: "Открыть студию" },
+        { command: "buy", description: "Баланс и кредиты" }
+      ],
+      scope: { type: "chat", chat_id: Number(env.ADMIN_ID) }
+    })).ok;
   }
   out.menu = (await tg(env, "setChatMenuButton", {
     menu_button: { type: "web_app", text: "✦ Studio", web_app: { url: webapp } }
@@ -557,5 +575,90 @@ async function callGemini(env, p) {
     };
   } catch {
     return { error: "bad_ai_response", status: 502 };
+  }
+}
+
+
+// ======================= Admin panel =======================
+function adminKeyboard() {
+  return {
+    inline_keyboard: [
+      [{ text: "📊 Статистика", callback_data: "adm:stats" }, { text: "💳 Платежи", callback_data: "adm:pays" }],
+      [{ text: "👥 Пользователи", callback_data: "adm:users" }, { text: "🩺 Состояние", callback_data: "adm:health" }],
+      [{ text: "🎁 Выдать кредиты", callback_data: "adm:give" }, { text: "💬 Ответить юзеру", callback_data: "adm:say" }],
+      [{ text: "🔒 Закрыть", callback_data: "adm:close" }]
+    ]
+  };
+}
+const ADMIN_BACK = { inline_keyboard: [[{ text: "← Меню", callback_data: "adm:menu" }]] };
+
+async function statsText(env) {
+  const [u, e, s] = await Promise.all([
+    env.DB.prepare("SELECT COUNT(*) AS c FROM users").first(),
+    env.DB.prepare("SELECT COUNT(*) AS c FROM usage WHERE action = 'enhance' AND created_at >= date('now')").first(),
+    env.DB.prepare("SELECT COALESCE(SUM(stars),0) AS s, COUNT(*) AS c FROM payments WHERE refunded = 0").first()
+  ]);
+  return `📊 Статистика\n\nПользователей: ${u.c}\nAI-вызовов сегодня: ${e.c}\nОплат: ${s.c}\nЗвёзд заработано: ${s.s} (≈ $${(s.s * 0.013).toFixed(2)} чистыми, до холда 21 день)`;
+}
+
+async function refundPayment(env, charge) {
+  const pay = await env.DB.prepare("SELECT tg_id, credits, refunded FROM payments WHERE charge_id = ?").bind(charge).first();
+  if (!pay) return "Платёж не найден.";
+  if (pay.refunded) return "Уже возвращён.";
+  const r = await tg(env, "refundStarPayment", { user_id: pay.tg_id, telegram_payment_charge_id: charge });
+  if (!r.ok) return "Telegram отклонил возврат: " + (r.description || "ошибка");
+  await env.DB.batch([
+    env.DB.prepare("UPDATE payments SET refunded = 1 WHERE charge_id = ?").bind(charge),
+    env.DB.prepare("UPDATE users SET credits = MAX(0, credits - ?) WHERE tg_id = ?").bind(pay.credits, pay.tg_id)
+  ]);
+  return "✅ Возвращено. Кредиты списаны с баланса пользователя.";
+}
+
+async function onAdminCallback(env, cq, show, chat, mid) {
+  const [, act, arg] = String(cq.data).split(":");
+
+  if (act === "menu") return show("🔐 Админ-панель", adminKeyboard());
+  if (act === "close") { if (mid) await tg(env, "deleteMessage", { chat_id: chat, message_id: mid }); return; }
+  if (act === "stats") return show(await statsText(env), ADMIN_BACK);
+  if (act === "give") return show("🎁 Выдать кредиты:\n/give <user_id> <число>\n\nПример: /give 123456789 20\nОтрицательное число списывает.", ADMIN_BACK);
+  if (act === "say") return show("💬 Ответ пользователю:\n/say <user_id> <текст>\n\nОбращения пользователей приходят вам сюда автоматически.", ADMIN_BACK);
+
+  if (act === "users") {
+    const { results } = await env.DB.prepare("SELECT tg_id, username, first_name, credits FROM users ORDER BY created_at DESC LIMIT 10").all();
+    const lines = (results || []).map((r) => `${r.tg_id} · ${r.username ? "@" + r.username : r.first_name || "—"} · ${r.credits} кр.`);
+    return show("👥 Последние пользователи\n\n" + (lines.join("\n") || "Пока никого."), ADMIN_BACK);
+  }
+
+  if (act === "pays") {
+    const { results } = await env.DB.prepare("SELECT rowid AS id, tg_id, stars, credits, refunded, created_at FROM payments ORDER BY rowid DESC LIMIT 6").all();
+    const rows = results || [];
+    if (!rows.length) return show("💳 Платежей пока нет.", ADMIN_BACK);
+    const lines = rows.map((r) => `#${r.id} · ⭐${r.stars} → ${r.credits} кр. · user ${r.tg_id} · ${String(r.created_at).slice(0, 16)} ${r.refunded ? "↩️" : "✅"}`);
+    const kb = rows.filter((r) => !r.refunded).map((r) => [{ text: `↩️ Вернуть #${r.id} (⭐${r.stars})`, callback_data: "adm:rf:" + r.id }]);
+    kb.push([{ text: "← Меню", callback_data: "adm:menu" }]);
+    return show("💳 Последние платежи\n\n" + lines.join("\n"), { inline_keyboard: kb });
+  }
+
+  if (act === "rf") {
+    return show(`Вернуть платёж #${arg}?\nЗвёзды вернутся пользователю, кредиты будут списаны с его баланса.`, {
+      inline_keyboard: [[{ text: "✅ Да, вернуть", callback_data: "adm:rfy:" + arg }, { text: "Отмена", callback_data: "adm:pays" }]]
+    });
+  }
+
+  if (act === "rfy") {
+    const row = await env.DB.prepare("SELECT charge_id FROM payments WHERE rowid = ?").bind(Number(arg)).first();
+    const msg = row ? await refundPayment(env, row.charge_id) : "Платёж не найден.";
+    return show(msg, { inline_keyboard: [[{ text: "← Платежи", callback_data: "adm:pays" }]] });
+  }
+
+  if (act === "health") {
+    const info = (await tg(env, "getWebhookInfo", {})).result || {};
+    const day = Math.floor(Date.now() / 1000 / 86400);
+    const g = await env.DB.prepare("SELECT n FROM limits WHERE k = ?").bind(`g:d:${day}`).first();
+    const cap = env.GLOBAL_DAILY_CAP || 800;
+    return show(
+      `🩺 Состояние\n\nВебхук: в очереди ${info.pending_update_count ?? "?"}\nПоследняя ошибка: ${info.last_error_message || "нет"}\nAI сегодня: ${g ? g.n : 0} / ${cap}\nМодель: ${env.GEMINI_MODEL || "gemini-3.5-flash-lite"}\nВерсия кода: 10`,
+      ADMIN_BACK
+    );
   }
 }
