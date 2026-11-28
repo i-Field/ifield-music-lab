@@ -26,7 +26,7 @@ const M = {
   uk: {
     welcome: "🎵 Ласкаво просимо до iField Music Lab!\nYour Music. Your Universe.\n\nТут твоя ідея стає музичною концепцією:\n• обери жанр, настрій і звучання\n• покращ ідею за допомогою AI\n• забери Music DNA — готовий промпт для генерації\n\n🎁 Нові користувачі отримують 3 безкоштовні кредити.\n\nНатисни «Відкрити студію», щоб почати.",
     open: "Відкрити студію", buy: "Купити кредити ⭐",
-    balance: "Баланс: {n} кредитів.\nОбери пакет (оплата в Telegram Stars):",
+    balance: "Баланс: {n} кредитів.\nОбери пакет (оплата в Telegram Stars).\n\nУмови: /terms · Підтримка платежів: /paysupport",
     pack: "{c} кредитів — {s} ⭐",
     paid: "✅ Оплата отримана: +{c} кредитів.\n\nID платежу (для підтримки):\n{id}",
     invTitle: "{c} кредитів", invDesc: "Кредити для AI-функцій iField Music Lab ({c} шт.)",
@@ -41,7 +41,7 @@ const M = {
   en: {
     welcome: "🎵 Welcome to iField Music Lab!\nYour Music. Your Universe.\n\nTurn your idea into a music concept:\n• pick genre, mood and sound\n• improve the idea with AI\n• get your Music DNA — a ready-to-use generation prompt\n\n🎁 New users get 3 free credits.\n\nTap “Open studio” to begin.",
     open: "Open studio", buy: "Buy credits ⭐",
-    balance: "Balance: {n} credits.\nChoose a pack (paid with Telegram Stars):",
+    balance: "Balance: {n} credits.\nChoose a pack (paid with Telegram Stars).\n\nTerms: /terms · Payment support: /paysupport",
     pack: "{c} credits — {s} ⭐",
     paid: "✅ Payment received: +{c} credits.\n\nPayment ID (for support):\n{id}",
     invTitle: "{c} credits", invDesc: "Credits for iField Music Lab AI features ({c})",
@@ -56,7 +56,7 @@ const M = {
   ru: {
     welcome: "🎵 Добро пожаловать в iField Music Lab!\nYour Music. Your Universe.\n\nЗдесь твоя идея становится музыкальной концепцией:\n• выбери жанр, настроение и звучание\n• улучши идею с помощью AI\n• забери Music DNA — готовый промпт для генерации\n\n🎁 Новые пользователи получают 3 бесплатных кредита.\n\nНажми «Открыть студию», чтобы начать.",
     open: "Открыть студию", buy: "Купить кредиты ⭐",
-    balance: "Баланс: {n} кредитов.\nВыбери пакет (оплата в Telegram Stars):",
+    balance: "Баланс: {n} кредитов.\nВыбери пакет (оплата в Telegram Stars).\n\nУсловия: /terms · Поддержка платежей: /paysupport",
     pack: "{c} кредитов — {s} ⭐",
     paid: "✅ Оплата получена: +{c} кредитов.\n\nID платежа (для поддержки):\n{id}",
     invTitle: "{c} кредитов", invDesc: "Кредиты для AI-функций iField Music Lab ({c} шт.)",
@@ -239,13 +239,17 @@ async function onPaid(env, msg) {
   const charge = sp.telegram_payment_charge_id;
   await upsertUser(env, msg.from);
 
-  // Idempotent: the same charge id can never credit twice
-  const ins = await env.DB
-    .prepare("INSERT OR IGNORE INTO payments (charge_id, tg_id, stars, credits) VALUES (?, ?, ?, ?)")
-    .bind(charge, msg.from.id, pack.stars, pack.credits).run();
+  // One transaction: record the payment AND credit it. A retry after a crash can never
+  // skip the credit or give it twice (charge_id is the primary key, `credited` is the flag).
+  const res = await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO payments (charge_id, tg_id, stars, credits, credited) VALUES (?, ?, ?, ?, 0)")
+      .bind(charge, msg.from.id, pack.stars, pack.credits),
+    env.DB.prepare("UPDATE users SET credits = credits + ? WHERE tg_id = ? AND (SELECT credited FROM payments WHERE charge_id = ?) = 0")
+      .bind(pack.credits, msg.from.id, charge),
+    env.DB.prepare("UPDATE payments SET credited = 1 WHERE charge_id = ? AND credited = 0").bind(charge)
+  ]);
 
-  if (ins.meta.changes === 1) {
-    await env.DB.prepare("UPDATE users SET credits = credits + ? WHERE tg_id = ?").bind(pack.credits, msg.from.id).run();
+  if (res[1].meta.changes === 1) {
     await send(env, msg.chat.id, tr(langOf(msg.from), "paid", { c: pack.credits, id: charge }));
   }
 }
