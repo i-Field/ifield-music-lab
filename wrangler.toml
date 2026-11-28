@@ -13,9 +13,9 @@ keep_vars = true
 binding = "RL"
 id = "aabb800ee6f14096a15039e5a86ca14d"
 
-# D1: users, credits, payments (used from step 3)
+# # D1: users, credits, payments
 [[d1_databases]]
 binding = "DB"
 database_name = "ifield-db"
-database_id = "d1_databases": [{
-    "binding": "a155e44c-42ed-4885-ba7d-7fde89d993a9"
+database_id = "a155e44c-42ed-4885-ba7d-7fde89d993a9"
+
