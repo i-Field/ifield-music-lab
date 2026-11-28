@@ -55,11 +55,17 @@ export default {
       }
     }
 
-    // ---- Setup (POST, secret in Authorization header, never in the URL) ----
-    // Run from GitHub Actions: .github/workflows/setup-bot.yml
-    if (path === "/api/setup" && request.method === "POST") {
-      const bearer = (request.headers.get("Authorization") || "").replace(/^Bearer /, "");
-      if (!env.WEBHOOK_SECRET || !safeEqual(bearer, env.WEBHOOK_SECRET)) return json({ error: "forbidden" }, 403);
+    // ---- Setup: just open /api/setup. Uses BOT_TOKEN and WEBHOOK_SECRET from Cloudflare,
+    // nothing to type. Idempotent and harmless: it only (re)registers THIS Worker as the
+    // bot's webhook. Throttled to once per minute. Reveals no secrets.
+    if (path === "/api/setup") {
+      if (!env.BOT_TOKEN || !env.WEBHOOK_SECRET) {
+        return json({ error: "BOT_TOKEN and WEBHOOK_SECRET must be set in Cloudflare" }, 500);
+      }
+      if (env.RL) {
+        if (await env.RL.get("setup:lock")) return json({ error: "try_again_in_a_minute" }, 429);
+        await env.RL.put("setup:lock", "1", { expirationTtl: 60 });
+      }
       return json(await setupBot(env, url.origin));
     }
 
@@ -254,7 +260,6 @@ async function setupBot(env, origin) {
       { command: "terms", description: "Умови використання" }
     ]
   })).ok;
-  out.name = (await tg(env, "setMyName", { name: "iField Music Lab" })).ok;
   out.short = (await tg(env, "setMyShortDescription", { short_description: "Твоя музика. Твій всесвіт. AI-студія музичних концепцій." })).ok;
   out.description = (await tg(env, "setMyDescription", {
     description: "iField Music Lab — створюй концепції треків, покращуй ідеї за допомогою AI та зберігай власне звучання. Your Music. Your Universe."
