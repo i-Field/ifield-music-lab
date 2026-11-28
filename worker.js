@@ -71,6 +71,11 @@ const M = {
   }
 };
 
+const SUPPORT_ACK = {
+  uk: "Дякуємо! Повідомлення передано в підтримку. Ми відповімо тут, у боті.",
+  en: "Thank you! Your message was sent to support. We will reply here in the bot.",
+  ru: "Спасибо! Сообщение передано в поддержку. Мы ответим здесь, в боте."
+};
 const BACK = { uk: "← Назад", en: "← Back", ru: "← Назад" };
 
 const langOf = (u) => {
@@ -112,7 +117,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const path = url.pathname;
 
-    if (path === "/api/health") return json({ ok: true, v: 8 });
+    if (path === "/api/health") return json({ ok: true, v: 9 });
 
     // Telegram webhook (protected by secret header)
     if (path === "/api/telegram" && request.method === "POST") {
@@ -347,6 +352,23 @@ async function onCommand(env, msg) {
     ]);
     return send(env, chat,
       `Users: ${u.c}\nAI calls today: ${e.c}\nPaid orders: ${s.c}\nStars earned: ${s.s} (≈ $${(s.s * 0.013).toFixed(2)} net, before 21-day hold)`);
+  }
+
+  // Admin -> user reply: /say <user_id> <text>
+  if (cmd === "/say" && isAdmin) {
+    const id = parts[1];
+    const text = parts.slice(2).join(" ");
+    if (!/^\d+$/.test(id || "") || !text) return send(env, chat, "Usage: /say <user_id> <text>");
+    const r = await send(env, id, text);
+    return send(env, chat, r.ok ? "Sent." : "Not delivered: " + (r.description || "error"));
+  }
+
+  // Support inbox: plain text from users (e.g. after /paysupport) goes to the admin
+  if (!cmd.startsWith("/") && env.ADMIN_ID && !isAdmin) {
+    if (!(await hit(env, "s" + msg.from.id + ":h", 3600, 5))) return;
+    const who = `${msg.from.first_name || ""} ${msg.from.username ? "@" + msg.from.username : ""}`.trim();
+    await send(env, env.ADMIN_ID, `📩 Support from ${who} (id ${msg.from.id}):\n\n${msg.text.slice(0, 1500)}\n\nReply: /say ${msg.from.id} your text`);
+    return send(env, chat, SUPPORT_ACK[lang]);
   }
 }
 
