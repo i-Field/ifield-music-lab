@@ -1,22 +1,86 @@
-// iField Music Lab — Cloudflare Worker (step 3: Telegram auth + Stars + credits)
+// iField Music Lab — Cloudflare Worker v4
+// Bindings: DB (D1)  [RL (KV) optional, used only for the setup lock]
+// Secrets:  GEMINI_API_KEY, BOT_TOKEN, WEBHOOK_SECRET
+// Vars:     GEMINI_MODEL, ALLOWED_ORIGIN, WEBAPP_URL, ADMIN_ID, GLOBAL_DAILY_CAP (optional, default 800)
 //
-// Bindings (wrangler.toml): RL (KV), DB (D1)
-// Secrets (dashboard):      GEMINI_API_KEY, BOT_TOKEN, WEBHOOK_SECRET
-// Variables (dashboard):    GEMINI_MODEL, ALLOWED_ORIGIN, WEBAPP_URL, ADMIN_ID
-
-const PER_MINUTE = 5;
-const PER_DAY = 60;
-const ENHANCE_COST = 1;
+// PRICING MODEL (keep margin >= 5x):
+//   1 credit = 1 AI enhancement. Worst-case Gemini cost ~ $0.002 per call (paid tier estimate;
+//   $0 on the free tier but capped by GLOBAL_DAILY_CAP). 1 Star nets ~ $0.013 after store fees.
+//   Cheapest pack: 150 credits for 250 Stars = $3.25 net -> $0.0217/credit (>10x cost).
+//   If you add audio generation later, add a separate cost constant and re-price.
 
 const PACKS = {
-  s: { stars: 50, credits: 10 },
-  m: { stars: 200, credits: 50 },
-  l: { stars: 500, credits: 150 }
+  s: { stars: 25, credits: 10 },
+  m: { stars: 100, credits: 50 },
+  l: { stars: 250, credits: 150 }
 };
-
+const ENHANCE_COST = 1;
+const PER_MINUTE = 4;
+const PER_DAY = 60;
+const MAX_BODY = 20000;
 const LIMITS = { title: 80, genre: 60, mood: 60, vocal: 60, language: 40, instruments: 200, idea: 800 };
 const enc = new TextEncoder();
 
+// ======================= Bot texts (auto language) =======================
+const M = {
+  uk: {
+    welcome: "🎵 Ласкаво просимо до iField Music Lab!\nYour Music. Your Universe.\n\nТут твоя ідея стає музичною концепцією:\n• обери жанр, настрій і звучання\n• покращ ідею за допомогою AI\n• забери Music DNA — готовий промпт для генерації\n\n🎁 Нові користувачі отримують 3 безкоштовні кредити.\n\nНатисни «Відкрити студію», щоб почати.",
+    open: "Відкрити студію", buy: "Купити кредити ⭐",
+    balance: "Баланс: {n} кредитів.\nОбери пакет (оплата в Telegram Stars):",
+    pack: "{c} кредитів — {s} ⭐",
+    paid: "✅ Оплата отримана: +{c} кредитів.\n\nID платежу (для підтримки):\n{id}",
+    invTitle: "{c} кредитів", invDesc: "Кредити для AI-функцій iField Music Lab ({c} шт.)",
+    paysupport: "Підтримка платежів.\n\nЯкщо кредити не зараховано або потрібне повернення, напиши сюди ID платежу (його надіслано після оплати) та опиши проблему. Ми розглянемо звернення й за потреби повернемо Stars.",
+    terms: "Умови використання iField Music Lab\n\n• Кредити — цифрова послуга для AI-функцій студії. 1 покращення = 1 кредит.\n• Оплата лише в Telegram Stars (XTR). Кредити не обмінюються на гроші й не передаються.\n• Якщо послугу не надано (збій AI, кредити не зараховано) — кредити повертаються автоматично або через /paysupport.\n• Авторство твоєї музики належить тобі; комерційні права залежать від ліцензії обраної AI-моделі.\n• Заборонено незаконний контент, спам і порушення авторських прав.\n• Сервіс надається «як є».",
+    privacy: "Конфіденційність\n\n• Зберігаємо: Telegram ID, ім'я/username, баланс кредитів, історію платежів і використання.\n• Текст ідеї, який ти надсилаєш на AI-покращення, обробляє Google Gemini. На безкоштовному тарифі Google може використовувати такі дані для покращення своїх продуктів — не надсилай персональні дані.\n• Проєкти зберігаються лише у твоєму браузері.\n• /deletedata — видалити ім'я, username та історію використання (записи про платежі лишаються для обліку).",
+    deleted: "Готово: ім'я, username та історію використання видалено.",
+    short: "Твоя музика. Твій всесвіт. AI-студія ідей і концепцій для твоїх треків.",
+    desc: "iField Music Lab — незалежна студія ідей для музикантів.\n\n✦ Створюй концепцію треку: жанр, настрій, темп, вокал, інструменти\n✦ Покращуй ідею за допомогою AI\n✦ Отримуй Music DNA — готовий промпт для будь-якої музичної моделі\n✦ Твоя музика — твоє авторство\n\n3 безкоштовні кредити на старті.",
+    cmds: { start: "Відкрити студію", buy: "Баланс і купівля кредитів", paysupport: "Підтримка платежів", terms: "Умови використання", privacy: "Конфіденційність", deletedata: "Видалити мої дані" }
+  },
+  en: {
+    welcome: "🎵 Welcome to iField Music Lab!\nYour Music. Your Universe.\n\nTurn your idea into a music concept:\n• pick genre, mood and sound\n• improve the idea with AI\n• get your Music DNA — a ready-to-use generation prompt\n\n🎁 New users get 3 free credits.\n\nTap “Open studio” to begin.",
+    open: "Open studio", buy: "Buy credits ⭐",
+    balance: "Balance: {n} credits.\nChoose a pack (paid with Telegram Stars):",
+    pack: "{c} credits — {s} ⭐",
+    paid: "✅ Payment received: +{c} credits.\n\nPayment ID (for support):\n{id}",
+    invTitle: "{c} credits", invDesc: "Credits for iField Music Lab AI features ({c})",
+    paysupport: "Payment support.\n\nIf credits were not added or you need a refund, send the payment ID here (it was sent after payment) and describe the problem. We will review it and refund Stars if needed.",
+    terms: "iField Music Lab Terms\n\n• Credits are a digital service for the studio's AI features. 1 enhancement = 1 credit.\n• Payment in Telegram Stars (XTR) only. Credits cannot be exchanged for money or transferred.\n• If the service was not delivered (AI failure, credits not added) credits are returned automatically or via /paysupport.\n• You own your music; commercial rights depend on the licence of the AI model you use.\n• No illegal content, spam or copyright infringement.\n• The service is provided “as is”.",
+    privacy: "Privacy\n\n• We store: Telegram ID, name/username, credit balance, payment and usage history.\n• The idea text you send for AI enhancement is processed by Google Gemini. On the free tier Google may use such data to improve its products — do not send personal data.\n• Projects are saved only in your own browser.\n• /deletedata removes your name, username and usage history (payment records are kept for accounting).",
+    deleted: "Done: your name, username and usage history were deleted.",
+    short: "Your Music. Your Universe. AI studio for track ideas and concepts.",
+    desc: "iField Music Lab — an independent idea studio for musicians.\n\n✦ Build a track concept: genre, mood, tempo, vocals, instruments\n✦ Improve your idea with AI\n✦ Get Music DNA — a ready prompt for any music model\n✦ Your music, your authorship\n\n3 free credits to start.",
+    cmds: { start: "Open the studio", buy: "Balance and buy credits", paysupport: "Payment support", terms: "Terms of use", privacy: "Privacy", deletedata: "Delete my data" }
+  },
+  ru: {
+    welcome: "🎵 Добро пожаловать в iField Music Lab!\nYour Music. Your Universe.\n\nЗдесь твоя идея становится музыкальной концепцией:\n• выбери жанр, настроение и звучание\n• улучши идею с помощью AI\n• забери Music DNA — готовый промпт для генерации\n\n🎁 Новые пользователи получают 3 бесплатных кредита.\n\nНажми «Открыть студию», чтобы начать.",
+    open: "Открыть студию", buy: "Купить кредиты ⭐",
+    balance: "Баланс: {n} кредитов.\nВыбери пакет (оплата в Telegram Stars):",
+    pack: "{c} кредитов — {s} ⭐",
+    paid: "✅ Оплата получена: +{c} кредитов.\n\nID платежа (для поддержки):\n{id}",
+    invTitle: "{c} кредитов", invDesc: "Кредиты для AI-функций iField Music Lab ({c} шт.)",
+    paysupport: "Поддержка платежей.\n\nЕсли кредиты не зачислены или нужен возврат, напиши сюда ID платежа (он пришёл после оплаты) и опиши проблему. Мы рассмотрим обращение и при необходимости вернём Stars.",
+    terms: "Условия использования iField Music Lab\n\n• Кредиты — цифровая услуга для AI-функций студии. 1 улучшение = 1 кредит.\n• Оплата только в Telegram Stars (XTR). Кредиты не обмениваются на деньги и не передаются.\n• Если услуга не оказана (сбой AI, кредиты не зачислены), кредиты возвращаются автоматически или через /paysupport.\n• Авторство твоей музыки принадлежит тебе; коммерческие права зависят от лицензии выбранной AI-модели.\n• Запрещён незаконный контент, спам и нарушение авторских прав.\n• Сервис предоставляется «как есть».",
+    privacy: "Конфиденциальность\n\n• Храним: Telegram ID, имя/username, баланс кредитов, историю платежей и использования.\n• Текст идеи, отправляемый на AI-улучшение, обрабатывает Google Gemini. На бесплатном тарифе Google может использовать такие данные для улучшения своих продуктов — не отправляй персональные данные.\n• Проекты хранятся только в твоём браузере.\n• /deletedata — удалить имя, username и историю использования (записи о платежах остаются для учёта).",
+    deleted: "Готово: имя, username и история использования удалены.",
+    short: "Твоя музыка. Твоя вселенная. AI-студия идей и концепций для твоих треков.",
+    desc: "iField Music Lab — независимая студия идей для музыкантов.\n\n✦ Создавай концепцию трека: жанр, настроение, темп, вокал, инструменты\n✦ Улучшай идею с помощью AI\n✦ Получай Music DNA — готовый промпт для любой музыкальной модели\n✦ Твоя музыка — твоё авторство\n\n3 бесплатных кредита на старте.",
+    cmds: { start: "Открыть студию", buy: "Баланс и покупка кредитов", paysupport: "Поддержка платежей", terms: "Условия использования", privacy: "Конфиденциальность", deletedata: "Удалить мои данные" }
+  }
+};
+
+const langOf = (u) => {
+  const c = String((u && u.language_code) || "").toLowerCase();
+  return c.startsWith("uk") ? "uk" : c.startsWith("ru") || c.startsWith("be") ? "ru" : "en";
+};
+const tr = (lang, key, vars) => {
+  let s = M[lang][key];
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll("{" + k + "}", String(v));
+  return s;
+};
+
+// ======================= HTTP entry =======================
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -32,35 +96,41 @@ export default {
     const json = (data, status = 200, extra = {}) =>
       new Response(JSON.stringify(data), {
         status,
-        headers: { "Content-Type": "application/json; charset=utf-8", ...cors, ...extra }
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer",
+          ...cors, ...extra
+        }
       });
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const path = url.pathname;
 
-    if (path === "/api/health") return json({ ok: true });
+    if (path === "/api/health") return json({ ok: true, v: 4 });
 
-    // ---- Telegram webhook (no CORS, protected by secret header) ----
+    // Telegram webhook (protected by secret header)
     if (path === "/api/telegram" && request.method === "POST") {
       const secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
-      if (!env.WEBHOOK_SECRET || !safeEqual(secret, env.WEBHOOK_SECRET)) {
-        return new Response("forbidden", { status: 403 });
-      }
+      if (!env.WEBHOOK_SECRET || !safeEqual(secret, env.WEBHOOK_SECRET)) return new Response("forbidden", { status: 403 });
       try {
         await handleUpdate(await request.json(), env);
         return new Response("ok");
       } catch (e) {
         console.error("webhook error", e && e.message);
-        return new Response("error", { status: 500 }); // Telegram will retry
+        return new Response("error", { status: 500 });
       }
     }
 
-    // ---- Setup: just open /api/setup. Uses BOT_TOKEN and WEBHOOK_SECRET from Cloudflare,
-    // nothing to type. Idempotent and harmless: it only (re)registers THIS Worker as the
-    // bot's webhook. Throttled to once per minute. Reveals no secrets.
+    // Setup: open /api/setup (uses secrets from Cloudflare; idempotent; throttled)
     if (path === "/api/setup") {
-      if (!env.BOT_TOKEN || !env.WEBHOOK_SECRET) {
-        return json({ error: "BOT_TOKEN and WEBHOOK_SECRET must be set in Cloudflare" }, 500);
+      if (!env.BOT_TOKEN || !env.WEBHOOK_SECRET) return json({ error: "BOT_TOKEN and WEBHOOK_SECRET must be set in Cloudflare" }, 500);
+      // /api/setup?info=1 -> read-only diagnostics (webhook status from Telegram, no secrets)
+      if (url.searchParams.has("info")) {
+        const r = await tg(env, "getWebhookInfo", {});
+        const i = r.result || {};
+        return json({ ok: r.ok, url: i.url, pending: i.pending_update_count, last_error: i.last_error_message || null, last_error_date: i.last_error_date || null });
       }
       if (env.RL) {
         if (await env.RL.get("setup:lock")) return json({ error: "try_again_in_a_minute" }, 429);
@@ -69,7 +139,7 @@ export default {
       return json(await setupBot(env, url.origin));
     }
 
-    // ---- Everything below: our site only + Telegram auth ----
+    // Everything below: our site only + Telegram auth
     if (origin !== allowed) return json({ error: "forbidden" }, 403);
     if (request.method !== "POST") return json({ error: "not_found" }, 404);
     if (!env.BOT_TOKEN || !env.DB) return json({ error: "server_not_configured" }, 500);
@@ -85,31 +155,38 @@ export default {
     }
 
     if (path === "/api/invoice") {
-      let body;
-      try { body = await request.json(); } catch { return json({ error: "bad_json" }, 400); }
-      const pack = PACKS[body && body.pack];
+      const body = await readJson(request);
+      const pack = body && PACKS[body.pack];
       if (!pack) return json({ error: "bad_pack" }, 400);
       await upsertUser(env, user);
-      const r = await tg(env, "createInvoiceLink", invoiceFields(user.id, body.pack, pack));
+      const r = await tg(env, "createInvoiceLink", invoiceFields(user.id, body.pack, pack, langOf(user)));
       return r.ok ? json({ link: r.result }) : json({ error: "invoice_failed" }, 502);
     }
 
     if (path === "/api/enhance") {
-      const limited = await rateLimit(env, request.headers.get("CF-Connecting-IP") || "unknown");
-      if (limited) return json({ error: "rate_limited", retryAfter: limited }, 429, { "Retry-After": String(limited) });
-
-      let body;
-      try { body = await request.json(); } catch { return json({ error: "bad_json" }, 400); }
-      const p = clean(body && body.project);
+      const body = await readJson(request);
+      if (!body) return json({ error: "bad_json" }, 400);
+      const p = clean(body.project);
       if (!p.title) return json({ error: "title_required" }, 400);
       if (!env.GEMINI_API_KEY) return json({ error: "server_not_configured" }, 500);
 
       await upsertUser(env, user);
+      const okMin = await hit(env, `u${user.id}:m`, 60, PER_MINUTE);
+      const okDay = okMin && (await hit(env, `u${user.id}:d`, 86400, PER_DAY));
+      if (!okMin || !okDay) return json({ error: "rate_limited" }, 429);
+
       if (!(await spend(env, user.id, ENHANCE_COST))) return json({ error: "no_credits" }, 402);
+
+      // Global daily cap protects the free-tier quota / your wallet
+      const cap = parseInt(env.GLOBAL_DAILY_CAP || "800", 10);
+      if (!(await hit(env, "g:d", 86400, cap))) {
+        await refund(env, user.id, ENHANCE_COST);
+        return json({ error: "ai_busy" }, 503);
+      }
 
       const result = await callGemini(env, p);
       if (result.error) {
-        await refund(env, user.id, ENHANCE_COST); // don't charge for failures
+        await refund(env, user.id, ENHANCE_COST);
         return json({ error: result.error }, result.status || 502);
       }
       const row = await env.DB.prepare("SELECT credits FROM users WHERE tg_id = ?").bind(user.id).first();
@@ -120,8 +197,18 @@ export default {
   }
 };
 
-// ======================= Telegram updates =======================
+async function readJson(request) {
+  try {
+    const raw = await request.text();
+    if (raw.length > MAX_BODY) return null;
+    const data = JSON.parse(raw);
+    return data && typeof data === "object" ? data : null;
+  } catch {
+    return null;
+  }
+}
 
+// ======================= Telegram updates =======================
 async function handleUpdate(update, env) {
   if (update.pre_checkout_query) return onPreCheckout(env, update.pre_checkout_query);
   if (update.callback_query) return onCallback(env, update.callback_query);
@@ -131,14 +218,14 @@ async function handleUpdate(update, env) {
   if (msg.text && msg.chat && msg.chat.type === "private") return onCommand(env, msg);
 }
 
-// Must answer within 10 seconds: do nothing slow here
+// Must answer within 10 seconds: no slow work here
 async function onPreCheckout(env, q) {
   const [uid, packId] = String(q.invoice_payload || "").split(":");
   const pack = PACKS[packId];
   const ok = pack && q.currency === "XTR" && q.total_amount === pack.stars && String(q.from.id) === uid;
   await tg(env, "answerPreCheckoutQuery", ok
     ? { pre_checkout_query_id: q.id, ok: true }
-    : { pre_checkout_query_id: q.id, ok: false, error_message: "Не вдалося підтвердити замовлення. Спробуй ще раз." });
+    : { pre_checkout_query_id: q.id, ok: false, error_message: "Order check failed. Please try again." });
 }
 
 async function onPaid(env, msg) {
@@ -159,99 +246,105 @@ async function onPaid(env, msg) {
 
   if (ins.meta.changes === 1) {
     await env.DB.prepare("UPDATE users SET credits = credits + ? WHERE tg_id = ?").bind(pack.credits, msg.from.id).run();
-    await send(env, msg.chat.id,
-      `✅ Оплата отримана: +${pack.credits} кредитів.\n\nID платежу (для підтримки):\n${charge}`);
+    await send(env, msg.chat.id, tr(langOf(msg.from), "paid", { c: pack.credits, id: charge }));
   }
 }
 
 async function onCallback(env, cq) {
   await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
+  const lang = langOf(cq.from);
   const data = String(cq.data || "");
   if (data === "menu:buy") {
     const row = await upsertUser(env, cq.from);
-    return send(env, cq.from.id, `Баланс: ${row.credits} кредитів.\nОбери пакет (оплата в Telegram Stars):`, buyKeyboard());
+    return send(env, cq.from.id, tr(lang, "balance", { n: row.credits }), buyKeyboard(lang));
   }
   if (!data.startsWith("buy:")) return;
   const packId = data.slice(4);
   const pack = PACKS[packId];
   if (!pack) return;
   await upsertUser(env, cq.from);
-  await tg(env, "sendInvoice", { chat_id: cq.from.id, ...invoiceFields(cq.from.id, packId, pack) });
+  await tg(env, "sendInvoice", { chat_id: cq.from.id, ...invoiceFields(cq.from.id, packId, pack, lang) });
 }
 
 async function onCommand(env, msg) {
   const parts = msg.text.trim().split(/\s+/);
   const cmd = parts[0].split("@")[0].toLowerCase();
   const chat = msg.chat.id;
+  const lang = langOf(msg.from);
 
   if (cmd === "/start") {
     const webapp = env.WEBAPP_URL || "https://i-field.github.io/ifield-music-lab/";
-    const reply = await send(env, chat,
-      "🎵 Ласкаво просимо до iField Music Lab!\n" +
-      "Your Music. Your Universe.\n\n" +
-      "Тут твоя ідея стає музичною концепцією:\n" +
-      "• обери жанр, настрій і звучання\n" +
-      "• покращ ідею за допомогою AI\n" +
-      "• забери Music DNA — готовий промпт для генерації\n\n" +
-      "🎁 Нові користувачі отримують 3 безкоштовні кредити.\n\n" +
-      "Натисни «Відкрити студію», щоб почати.",
-      { inline_keyboard: [[{ text: "Відкрити студію", web_app: { url: webapp } }], [{ text: "Купити кредити ⭐", callback_data: "menu:buy" }]] });
+    const reply = await send(env, chat, tr(lang, "welcome"), {
+      inline_keyboard: [[{ text: tr(lang, "open"), web_app: { url: webapp } }], [{ text: tr(lang, "buy"), callback_data: "menu:buy" }]]
+    });
     try { await upsertUser(env, msg.from); } catch (e) { console.error("start/db", e && e.message); }
     return reply;
   }
 
   if (cmd === "/buy" || cmd === "/balance") {
     const row = await upsertUser(env, msg.from);
-    return send(env, chat, `Баланс: ${row.credits} кредитів.\nОбери пакет (оплата в Telegram Stars):`, buyKeyboard());
+    return send(env, chat, tr(lang, "balance", { n: row.credits }), buyKeyboard(lang));
+  }
+  if (cmd === "/paysupport") return send(env, chat, tr(lang, "paysupport"));
+  if (cmd === "/terms") return send(env, chat, tr(lang, "terms"));
+  if (cmd === "/privacy") return send(env, chat, tr(lang, "privacy"));
+
+  if (cmd === "/deletedata") {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET username = NULL, first_name = NULL WHERE tg_id = ?").bind(msg.from.id),
+      env.DB.prepare("DELETE FROM usage WHERE tg_id = ?").bind(msg.from.id)
+    ]);
+    return send(env, chat, tr(lang, "deleted"));
   }
 
-  if (cmd === "/paysupport") {
-    return send(env, chat,
-      "Підтримка платежів.\n\nЯкщо кредити не зараховано або потрібне повернення, напиши сюди ID платежу (він надсилається після оплати) і опиши проблему. Ми розглянемо звернення та за потреби повернемо Stars.");
-  }
+  // ---- Admin only ----
+  const isAdmin = env.ADMIN_ID && String(msg.from.id) === String(env.ADMIN_ID);
 
-  if (cmd === "/terms") {
-    return send(env, chat,
-      "Умови використання iField Music Lab\n\n• Кредити — цифрова послуга, яка витрачається на AI-функції студії.\n• Оплата лише в Telegram Stars (XTR).\n• Невикористані кредити можна повернути за зверненням через /paysupport, якщо послугу не надано.\n• Авторство твоєї музики належить тобі; комерційні права залежать від ліцензії обраної AI-моделі.\n• Заборонено незаконний контент, спам і порушення авторських прав.");
-  }
-
-  // Admin only: /refund <charge_id>
-  if (cmd === "/refund" && env.ADMIN_ID && String(msg.from.id) === String(env.ADMIN_ID)) {
+  if (cmd === "/refund" && isAdmin) {
     const charge = parts[1];
-    if (!charge) return send(env, chat, "Використання: /refund <charge_id>");
+    if (!charge) return send(env, chat, "Usage: /refund <charge_id>");
     const pay = await env.DB.prepare("SELECT tg_id, credits, refunded FROM payments WHERE charge_id = ?").bind(charge).first();
-    if (!pay) return send(env, chat, "Платіж не знайдено.");
-    if (pay.refunded) return send(env, chat, "Цей платіж уже повернено.");
+    if (!pay) return send(env, chat, "Payment not found.");
+    if (pay.refunded) return send(env, chat, "Already refunded.");
     const r = await tg(env, "refundStarPayment", { user_id: pay.tg_id, telegram_payment_charge_id: charge });
-    if (!r.ok) return send(env, chat, "Telegram відхилив повернення: " + (r.description || "помилка"));
+    if (!r.ok) return send(env, chat, "Telegram refused: " + (r.description || "error"));
     await env.DB.batch([
       env.DB.prepare("UPDATE payments SET refunded = 1 WHERE charge_id = ?").bind(charge),
       env.DB.prepare("UPDATE users SET credits = MAX(0, credits - ?) WHERE tg_id = ?").bind(pay.credits, pay.tg_id)
     ]);
-    return send(env, chat, "Повернено. Кредити списано з балансу користувача.");
+    return send(env, chat, "Refunded. Credits removed from the user's balance.");
+  }
+
+  if (cmd === "/stats" && isAdmin) {
+    const [u, e, s] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS c FROM users").first(),
+      env.DB.prepare("SELECT COUNT(*) AS c FROM usage WHERE created_at >= date('now')").first(),
+      env.DB.prepare("SELECT COALESCE(SUM(stars),0) AS s, COUNT(*) AS c FROM payments WHERE refunded = 0").first()
+    ]);
+    return send(env, chat,
+      `Users: ${u.c}\nAI calls today: ${e.c}\nPaid orders: ${s.c}\nStars earned: ${s.s} (≈ $${(s.s * 0.013).toFixed(2)} net, before 21-day hold)`);
   }
 }
 
-function buyKeyboard() {
+function buyKeyboard(lang) {
   return {
     inline_keyboard: Object.entries(PACKS).map(([id, p]) => [
-      { text: `${p.credits} кредитів — ${p.stars} ⭐`, callback_data: "buy:" + id }
+      { text: tr(lang, "pack", { c: p.credits, s: p.stars }), callback_data: "buy:" + id }
     ])
   };
 }
 
-function invoiceFields(uid, packId, pack) {
+function invoiceFields(uid, packId, pack, lang) {
   return {
-    title: `${pack.credits} кредитів`,
-    description: `Кредити для AI-функцій iField Music Lab (${pack.credits} шт.)`,
+    title: tr(lang, "invTitle", { c: pack.credits }),
+    description: tr(lang, "invDesc", { c: pack.credits }),
     payload: `${uid}:${packId}`,
     currency: "XTR", // Stars: no provider token
-    prices: [{ label: `${pack.credits} кредитів`, amount: pack.stars }]
+    prices: [{ label: tr(lang, "invTitle", { c: pack.credits }), amount: pack.stars }]
   };
 }
 
 // ======================= Setup =======================
-
 async function setupBot(env, origin) {
   const webapp = env.WEBAPP_URL || "https://i-field.github.io/ifield-music-lab/";
   const out = {};
@@ -260,33 +353,24 @@ async function setupBot(env, origin) {
     secret_token: env.WEBHOOK_SECRET,
     allowed_updates: ["message", "pre_checkout_query", "callback_query"]
   })).ok;
-  out.commands = (await tg(env, "setMyCommands", {
-    commands: [
-      { command: "start", description: "Відкрити студію" },
-      { command: "buy", description: "Баланс і купівля кредитів" },
-      { command: "paysupport", description: "Підтримка платежів" },
-      { command: "terms", description: "Умови використання" }
-    ]
-  })).ok;
-  out.short = (await tg(env, "setMyShortDescription", { short_description: "Твоя музика. Твій всесвіт. AI-студія ідей і концепцій для твоїх треків." })).ok;
-  out.description = (await tg(env, "setMyDescription", {
-    description: "iField Music Lab — незалежна студія ідей для музикантів.
 
-✦ Створюй концепцію треку: жанр, настрій, темп, вокал, інструменти
-✦ Покращуй ідею за допомогою AI
-✦ Отримуй Music DNA — готовий промпт для будь-якої музичної моделі
-✦ Твоя музика — твоє авторство
-
-3 безкоштовні кредити на старті. Натисни «Почати»."
-  })).ok;
+  // English is the default (no language_code); uk and ru are shown to those users automatically
+  for (const [lang, code] of [["uk", "uk"], ["ru", "ru"], ["en", null]]) {
+    const L = code ? { language_code: code } : {};
+    const c = M[lang].cmds;
+    out["commands_" + lang] = (await tg(env, "setMyCommands", {
+      commands: Object.keys(c).map((k) => ({ command: k, description: c[k] })), ...L
+    })).ok;
+    out["short_" + lang] = (await tg(env, "setMyShortDescription", { short_description: M[lang].short, ...L })).ok;
+    out["desc_" + lang] = (await tg(env, "setMyDescription", { description: M[lang].desc, ...L })).ok;
+  }
   out.menu = (await tg(env, "setChatMenuButton", {
-    menu_button: { type: "web_app", text: "Студія", web_app: { url: webapp } }
+    menu_button: { type: "web_app", text: "✦ Studio", web_app: { url: webapp } }
   })).ok;
   return out;
 }
 
 // ======================= Telegram helpers =======================
-
 async function tg(env, method, body) {
   const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
     method: "POST",
@@ -301,14 +385,10 @@ function send(env, chat_id, text, reply_markup) {
 }
 
 async function hmac(key, data) {
-  const k = await crypto.subtle.importKey(
-    "raw", typeof key === "string" ? enc.encode(key) : key,
-    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
-  );
+  const k = await crypto.subtle.importKey("raw", typeof key === "string" ? enc.encode(key) : key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(data)));
 }
-
-const toHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+const toHex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 
 function safeEqual(a, b) {
   if (a.length !== b.length) return false;
@@ -317,30 +397,26 @@ function safeEqual(a, b) {
   return r === 0;
 }
 
-// Verifies Telegram Mini App initData (HMAC) and returns the user, or null
+// Verifies Mini App initData (HMAC, max age 24h). Returns the user or null.
 async function verifyInitData(initData, botToken) {
   const params = new URLSearchParams(initData);
   const hash = params.get("hash");
   if (!hash) return null;
   params.delete("hash");
-
   const check = [...params.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
   const secret = await hmac("WebAppData", botToken);
   if (!safeEqual(toHex(await hmac(secret, check)), hash)) return null;
-
   const age = Date.now() / 1000 - Number(params.get("auth_date") || 0);
   if (age > 86400 || age < -300) return null;
-
   try {
-    const user = JSON.parse(params.get("user") || "null");
-    return user && user.id ? user : null;
+    const u = JSON.parse(params.get("user") || "null");
+    return u && u.id ? u : null;
   } catch {
     return null;
   }
 }
 
 // ======================= Database =======================
-
 async function upsertUser(env, u) {
   await env.DB
     .prepare("INSERT INTO users (tg_id, username, first_name) VALUES (?, ?, ?) ON CONFLICT(tg_id) DO UPDATE SET username = excluded.username, first_name = excluded.first_name")
@@ -348,11 +424,8 @@ async function upsertUser(env, u) {
   return env.DB.prepare("SELECT credits FROM users WHERE tg_id = ?").bind(u.id).first();
 }
 
-// Atomic: only succeeds if enough credits
 async function spend(env, id, cost) {
-  const r = await env.DB
-    .prepare("UPDATE users SET credits = credits - ? WHERE tg_id = ? AND credits >= ?")
-    .bind(cost, id, cost).run();
+  const r = await env.DB.prepare("UPDATE users SET credits = credits - ? WHERE tg_id = ? AND credits >= ?").bind(cost, id, cost).run();
   if (r.meta.changes !== 1) return false;
   await env.DB.prepare("INSERT INTO usage (tg_id, action, cost) VALUES (?, 'enhance', ?)").bind(id, cost).run();
   return true;
@@ -362,8 +435,18 @@ async function refund(env, id, cost) {
   await env.DB.prepare("UPDATE users SET credits = credits + ? WHERE tg_id = ?").bind(cost, id).run();
 }
 
-// ======================= Gemini =======================
+// Atomic fixed-window counter in D1 (KV free tier has only 1000 writes/day, D1 has 100k)
+async function hit(env, key, windowSec, max) {
+  const now = Math.floor(Date.now() / 1000);
+  const bucket = `${key}:${Math.floor(now / windowSec)}`;
+  const row = await env.DB
+    .prepare("INSERT INTO limits (k, n, exp) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n")
+    .bind(bucket, now + windowSec + 60).first();
+  if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM limits WHERE exp < ?").bind(now).run();
+  return row.n <= max;
+}
 
+// ======================= Gemini =======================
 function clean(project) {
   const src = project && typeof project === "object" ? project : {};
   const out = {};
@@ -390,18 +473,15 @@ async function callGemini(env, p) {
 
   let res;
   try {
-    res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: "user", parts: [{ text: userText }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.9, maxOutputTokens: 800 }
-        })
-      }
-    );
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: userText }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.9, maxOutputTokens: 800 }
+      })
+    });
   } catch {
     return { error: "upstream_unreachable", status: 502 };
   }
@@ -422,23 +502,4 @@ async function callGemini(env, p) {
   } catch {
     return { error: "bad_ai_response", status: 502 };
   }
-}
-
-// ======================= Rate limit (per IP, KV) =======================
-
-async function rateLimit(env, ip) {
-  if (!env.RL) return 0;
-  const now = Date.now();
-  const minKey = `m:${ip}:${Math.floor(now / 60000)}`;
-  const dayKey = `d:${ip}:${new Date(now).toISOString().slice(0, 10)}`;
-  const [m, d] = await Promise.all([env.RL.get(minKey), env.RL.get(dayKey)]);
-  const mc = parseInt(m || "0", 10);
-  const dc = parseInt(d || "0", 10);
-  if (dc >= PER_DAY) return 3600;
-  if (mc >= PER_MINUTE) return 60 - Math.floor((now % 60000) / 1000);
-  await Promise.all([
-    env.RL.put(minKey, String(mc + 1), { expirationTtl: 90 }),
-    env.RL.put(dayKey, String(dc + 1), { expirationTtl: 90000 })
-  ]);
-  return 0;
 }
