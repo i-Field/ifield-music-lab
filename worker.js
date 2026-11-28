@@ -85,7 +85,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
-    const allowed = env.ALLOWED_ORIGIN || "https://i-field.github.io";
+    let allowed = "https://i-field.github.io";
+    try { allowed = new URL(env.ALLOWED_ORIGIN || allowed).origin; } catch (e) { /* keep default */ }
     const cors = {
       "Access-Control-Allow-Origin": allowed,
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -108,7 +109,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const path = url.pathname;
 
-    if (path === "/api/health") return json({ ok: true, v: 4 });
+    if (path === "/api/health") return json({ ok: true, v: 6 });
 
     // Telegram webhook (protected by secret header)
     if (path === "/api/telegram" && request.method === "POST") {
@@ -130,7 +131,7 @@ export default {
       if (url.searchParams.has("info")) {
         const r = await tg(env, "getWebhookInfo", {});
         const i = r.result || {};
-        return json({ ok: r.ok, url: i.url, pending: i.pending_update_count, last_error: i.last_error_message || null, last_error_date: i.last_error_date || null });
+        return json({ ok: r.ok, url: i.url, pending: i.pending_update_count, last_error: i.last_error_message || null, last_error_date: i.last_error_date || null, allowed: i.allowed_updates || "default (no callback_query!)" });
       }
       if (env.RL) {
         if (await env.RL.get("setup:lock")) return json({ error: "try_again_in_a_minute" }, 429);
@@ -259,8 +260,9 @@ async function onCallback(env, cq) {
   const lang = langOf(cq.from);
   const data = String(cq.data || "");
   if (data === "menu:buy") {
-    const row = await upsertUser(env, cq.from);
-    return send(env, cq.from.id, tr(lang, "balance", { n: row.credits }), buyKeyboard(lang));
+    let n = "—";
+    try { n = (await upsertUser(env, cq.from)).credits; } catch (e) { console.error("menu:buy/db", e && e.message); }
+    return send(env, cq.from.id, tr(lang, "balance", { n }), buyKeyboard(lang));
   }
   if (!data.startsWith("buy:")) return;
   const packId = data.slice(4);
