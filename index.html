@@ -3,153 +3,138 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://ifield-music-lab.qx420.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#070b16" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)">
   <meta name="description" content="iField Music Lab — Your Music. Your Universe.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="iField Music Lab">
+  <meta property="og:description" content="Your Music. Your Universe. AI studio for track ideas and concepts.">
+  <meta name="twitter:card" content="summary">
   <title>iField Music Lab</title>
   <link rel="icon" href="assets/ifield-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-
-<noscript><div class="noscript">Для роботи студії потрібен JavaScript. Увімкни його в налаштуваннях браузера.</div></noscript>
+<noscript><div class="noscript">JavaScript is required · Потрібен JavaScript · Нужен JavaScript</div></noscript>
 
 <header class="topbar">
   <a class="brand" href="#">
     <img src="assets/ifield-mark.svg" alt="iField logo">
     <span>iField <small>Music Lab</small></span>
   </a>
-  <span class="status">CREATOR FIRST · MVP</span>
+  <div class="top-right">
+    <span id="creditsChip" class="chip" hidden></span>
+    <select id="langSwitch" class="lang" aria-label="Language">
+      <option value="uk">Українська</option>
+      <option value="en">English</option>
+      <option value="ru">Русский</option>
+    </select>
+  </div>
 </header>
 
 <main>
   <section class="hero">
     <div class="hero-content">
-      <p class="eyebrow">INDEPENDENT CREATIVE TECHNOLOGY</p>
+      <p class="eyebrow" data-i18n="hero_eyebrow"></p>
       <h1>Your Music.<br><span>Your Universe.</span></h1>
-      <p class="hero-description">
-        Перетворюй ідеї на музику. Створюй власне звучання.
-        Відкривай нові музичні світи.
-      </p>
-      <a href="#studio" class="button primary">Відкрити студію →</a>
+      <p class="hero-description" data-i18n="hero_desc"></p>
+      <a href="#studio" class="button primary" data-i18n="open_studio"></a>
     </div>
   </section>
 
   <section class="section" id="studio">
     <div class="section-heading">
-      <p class="eyebrow">CREATE SOMETHING ORIGINAL</p>
-      <h2>Музична майстерня</h2>
-      <p>Створи концепцію свого наступного треку.</p>
+      <p class="eyebrow" data-i18n="st_eyebrow"></p>
+      <h2 data-i18n="st_title"></h2>
+      <p data-i18n="st_sub"></p>
     </div>
 
-    <form id="musicForm" class="studio" onsubmit="return false">
+    <form id="musicForm" class="studio">
       <div class="form-grid">
-
-        <label>
-          Назва треку
-          <input id="title" type="text" placeholder="Між нами небо" autocomplete="off" required>
-        </label>
-
-        <label>
-          Жанр
+        <label><span data-i18n="f_title"></span>
+          <input id="title" type="text" maxlength="80" autocomplete="off" data-ph="ph_title" required></label>
+        <label><span data-i18n="f_genre"></span>
           <select id="genre">
-            <option>Ukrainian Deep House</option>
-            <option>Organic House</option>
-            <option>Dark Pop</option>
-            <option>Folk Fusion</option>
-            <option>Cinematic</option>
-            <option>Experimental</option>
-            <option>Reggae / Hip-Hop</option>
-          </select>
-        </label>
-
-        <label>
-          Настрій
+            <option>Ukrainian Deep House</option><option>Organic House</option><option>Dark Pop</option>
+            <option>Folk Fusion</option><option>Cinematic</option><option>Experimental</option><option>Reggae / Hip-Hop</option>
+          </select></label>
+        <label><span data-i18n="f_mood"></span>
           <select id="mood">
-            <option>Emotional and uplifting</option>
-            <option>Dreamlike and atmospheric</option>
-            <option>Dark and powerful</option>
-            <option>Warm and intimate</option>
-            <option>Joyful and playful</option>
-          </select>
-        </label>
-
-        <label>
-          Темп · BPM
-          <input id="bpm" type="number" inputmode="numeric" min="50" max="200" value="120">
-        </label>
-
-        <label>
-          Вокал
+            <option>Emotional and uplifting</option><option>Dreamlike and atmospheric</option><option>Dark and powerful</option>
+            <option>Warm and intimate</option><option>Joyful and playful</option>
+          </select></label>
+        <label><span data-i18n="f_bpm"></span>
+          <input id="bpm" type="number" inputmode="numeric" min="50" max="200" value="120"></label>
+        <label><span data-i18n="f_vocal"></span>
           <select id="vocal">
-            <option>Male + Female duet</option>
-            <option>Female solo</option>
-            <option>Male solo</option>
-            <option>Instrumental</option>
-            <option>Choir</option>
-          </select>
-        </label>
-
-        <label>
-          Мова
+            <option>Male + Female duet</option><option>Female solo</option><option>Male solo</option>
+            <option>Instrumental</option><option>Choir</option>
+          </select></label>
+        <label><span data-i18n="f_lang"></span>
           <select id="language">
-            <option>Ukrainian</option>
-            <option>English</option>
-            <option>Ukrainian + English</option>
-            <option>Instrumental</option>
-          </select>
-        </label>
-
-        <label class="wide">
-          Інструменти та звучання
-          <input id="instruments" type="text" placeholder="Бандура, трембіта, синтезатори...">
-        </label>
-
-        <label class="wide">
-          Ідея та сюжет
-          <textarea id="idea" rows="4" placeholder="Про що твоя музика? Яку історію вона розповість?"></textarea>
-        </label>
-
-        <label class="wide">
-          Текст пісні (необов'язково)
-          <textarea id="lyrics" rows="5" placeholder="Встав власний текст..."></textarea>
-        </label>
-
+            <option>Ukrainian</option><option>English</option><option>Ukrainian + English</option><option>Instrumental</option>
+          </select></label>
+        <label class="wide"><span data-i18n="f_instr"></span>
+          <input id="instruments" type="text" maxlength="200" data-ph="ph_instr"></label>
+        <label class="wide"><span data-i18n="f_idea"></span>
+          <textarea id="idea" rows="4" maxlength="800" data-ph="ph_idea"></textarea></label>
+        <label class="wide"><span data-i18n="f_lyrics"></span>
+          <textarea id="lyrics" rows="5" data-ph="ph_lyrics"></textarea></label>
       </div>
-
       <div class="actions">
-        <button type="button" class="button primary" id="generate">✦ Створити Music DNA</button>
-        <button type="button" class="button" id="save">Зберегти</button>
-        <button type="button" class="button" id="load">Завантажити</button>
-        <button type="reset" class="button">Очистити</button>
+        <button type="button" class="button primary" id="generate">✦ <span data-i18n="b_dna"></span></button>
+        <button type="button" class="button" id="save" data-i18n="b_save"></button>
+        <button type="button" class="button" id="load" data-i18n="b_load"></button>
+        <button type="reset" class="button" data-i18n="b_reset"></button>
       </div>
     </form>
   </section>
 
   <section class="section" id="results" hidden>
     <div class="section-heading">
-      <p class="eyebrow">YOUR CREATIVE BLUEPRINT</p>
-      <h2>Твій Music DNA</h2>
+      <p class="eyebrow" data-i18n="r_eyebrow"></p>
+      <h2 data-i18n="r_title"></h2>
     </div>
-
     <div class="studio">
       <pre id="promptOutput" class="output"></pre>
       <div class="actions">
-        <button class="button primary" id="copy" type="button">Копіювати промпт</button>
-        <button class="button" id="share" type="button" hidden>Поділитися</button>
-        <button class="button" id="export" type="button">Експорт паспорта TXT</button>
+        <button class="button primary" id="enhance" type="button">✦ <span data-i18n="b_ai"></span></button>
+        <button class="button" id="copy" type="button" data-i18n="b_copy"></button>
+        <button class="button" id="share" type="button" hidden data-i18n="b_share"></button>
+        <button class="button" id="export" type="button" data-i18n="b_export"></button>
       </div>
+      <div id="aiBox" class="ai-box" hidden>
+        <h3 data-i18n="ai_h"></h3>
+        <p><strong data-i18n="ai_idea"></strong><br><span id="aiIdea"></span></p>
+        <p><strong data-i18n="ai_instr"></strong><br><span id="aiInstr"></span></p>
+        <p><strong data-i18n="ai_tags"></strong><br><span id="aiTags"></span></p>
+        <button class="button primary" id="apply" type="button" data-i18n="b_apply"></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="buy">
+    <div class="section-heading">
+      <p class="eyebrow" data-i18n="buy_eyebrow"></p>
+      <h2 data-i18n="buy_title"></h2>
+      <p data-i18n="buy_sub"></p>
+    </div>
+    <div id="packs" class="packs" hidden></div>
+    <div id="tgHint" class="notice" hidden>
+      <span data-i18n="hint_tg"></span>
+      <p><a id="tgLink" class="button primary" href="#" rel="noopener" data-i18n="b_open_tg"></a></p>
     </div>
   </section>
 
   <section class="section" id="worlds">
     <div class="section-heading">
-      <p class="eyebrow">EXPLORE YOUR SOUND</p>
-      <h2>Музичні світи iField</h2>
+      <p class="eyebrow" data-i18n="w_eyebrow"></p>
+      <h2 data-i18n="w_title"></h2>
     </div>
-
     <div class="world-grid">
       <article class="world"><h3>Organic Pulse</h3><p>Live textures · Deep groove</p></article>
       <article class="world"><h3>Deep Emotion</h3><p>Atmosphere · Human voice</p></article>
@@ -160,27 +145,17 @@
   </section>
 
   <section class="section about" id="about">
-    <div class="notice">
-      <strong>CREATOR FIRST.</strong>
-      Твоя музика — твоя творчість. iField Music Lab надає
-      інструменти та студійний кредит, але не привласнює
-      авторство. Комерційні права залежать від законодавства
-      та ліцензії обраної AI-моделі.
-    </div>
-    <p class="muted">
-      Поточна версія створює музичні концепції та промпти.
-      Генерація аудіо буде додана на наступному етапі.
-    </p>
+    <div class="notice"><strong data-i18n="n_strong"></strong> <span data-i18n="n_text"></span></div>
+    <p class="muted" data-i18n="n_muted"></p>
   </section>
 </main>
 
 <footer>
   <span>© iField Music Lab</span>
-  <span>Your Music. Your Rights. Our Creative Technology.</span>
+  <span data-i18n="legal"></span>
 </footer>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
 <script src="app.js"></script>
 </body>
 </html>
