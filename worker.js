@@ -185,11 +185,19 @@ async function onCommand(env, msg) {
   const chat = msg.chat.id;
 
   if (cmd === "/start") {
-    await upsertUser(env, msg.from);
     const webapp = env.WEBAPP_URL || "https://i-field.github.io/ifield-music-lab/";
-    return send(env, chat,
-      "🎵 iField Music Lab\nYour Music. Your Universe.\n\nСтвори концепцію треку та покращ її за допомогою AI. Нові користувачі отримують 3 безкоштовні кредити.",
+    const reply = await send(env, chat,
+      "🎵 Ласкаво просимо до iField Music Lab!\n" +
+      "Your Music. Your Universe.\n\n" +
+      "Тут твоя ідея стає музичною концепцією:\n" +
+      "• обери жанр, настрій і звучання\n" +
+      "• покращ ідею за допомогою AI\n" +
+      "• забери Music DNA — готовий промпт для генерації\n\n" +
+      "🎁 Нові користувачі отримують 3 безкоштовні кредити.\n\n" +
+      "Натисни «Відкрити студію», щоб почати.",
       { inline_keyboard: [[{ text: "Відкрити студію", web_app: { url: webapp } }], [{ text: "Купити кредити ⭐", callback_data: "menu:buy" }]] });
+    try { await upsertUser(env, msg.from); } catch (e) { console.error("start/db", e && e.message); }
+    return reply;
   }
 
   if (cmd === "/buy" || cmd === "/balance") {
@@ -260,9 +268,16 @@ async function setupBot(env, origin) {
       { command: "terms", description: "Умови використання" }
     ]
   })).ok;
-  out.short = (await tg(env, "setMyShortDescription", { short_description: "Твоя музика. Твій всесвіт. AI-студія музичних концепцій." })).ok;
+  out.short = (await tg(env, "setMyShortDescription", { short_description: "Твоя музика. Твій всесвіт. AI-студія ідей і концепцій для твоїх треків." })).ok;
   out.description = (await tg(env, "setMyDescription", {
-    description: "iField Music Lab — створюй концепції треків, покращуй ідеї за допомогою AI та зберігай власне звучання. Your Music. Your Universe."
+    description: "iField Music Lab — незалежна студія ідей для музикантів.
+
+✦ Створюй концепцію треку: жанр, настрій, темп, вокал, інструменти
+✦ Покращуй ідею за допомогою AI
+✦ Отримуй Music DNA — готовий промпт для будь-якої музичної моделі
+✦ Твоя музика — твоє авторство
+
+3 безкоштовні кредити на старті. Натисни «Почати»."
   })).ok;
   out.menu = (await tg(env, "setChatMenuButton", {
     menu_button: { type: "web_app", text: "Студія", web_app: { url: webapp } }
