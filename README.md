@@ -19,6 +19,7 @@ Our mission is to give creators tools to transform ideas into original musical e
 
 * **Music DNA** prompt builder (genre, mood, BPM, vocals, language, instruments, lyrics)
 * **AI enhancement** of your idea (Google Gemini): improved concept, instruments, style tags
+* **AI music generation** (Google Lyria 3): a 30-second track delivered to your Telegram chat
 * **Telegram Mini App** with bot, native haptics and sign-in via Telegram
 * **Telegram Stars** payments for AI credits (digital goods, XTR)
 * **Languages:** Ukrainian, English, Russian: auto-detected, with a switcher
@@ -59,7 +60,7 @@ Rights and commercial permissions depend on applicable law and the terms of the 
 
 ## 📍 Status
 
-Beta — concepts, prompts and AI-assisted ideas are live. Audio generation is planned for the next stage.
+Beta — concepts, prompts, AI-assisted ideas and AI music generation (enabled once the paid Gemini key is set up).
 
 ## 📂 Repository layout
 
