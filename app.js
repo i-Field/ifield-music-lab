@@ -29,7 +29,8 @@ const I18N = {
     legal: "Умови та конфіденційність: команди /terms і /privacy у боті",
     m_title: "Спочатку додай назву треку.", m_dna: "Music DNA створено.", m_saved: "Проєкт збережено на цьому пристрої.", m_save_err: "Не вдалося зберегти.", m_none: "Збереженого проєкту немає.", m_loaded: "Проєкт завантажено.", m_load_err: "Не вдалося завантажити проєкт.",
     m_dna_first: "Спочатку створи Music DNA.", m_copied: "Промпт скопійовано.", m_copy_err: "Не вдалося скопіювати.", m_exported: "Паспорт треку експортовано.", m_cleared: "Форму очищено.",
-    m_need_tg: "AI працює в Telegram. Відкрий студію через бота.", m_working: "AI працює…", m_done: "Готово! Перевір пропозицію AI.", m_nocred: "Кредити закінчились. Обери пакет нижче.", m_limit: "Забагато запитів. Спробуй за хвилину.", m_busy: "AI зараз зайнятий. Кредит не списано, спробуй пізніше.", m_err: "Щось пішло не так. Кредит не списано.", m_paid: "Оплата пройшла. Дякуємо!", m_cancel: "Оплату скасовано.", m_applied: "Застосовано."
+    m_need_tg: "AI працює в Telegram. Відкрий студію через бота.", m_working: "AI працює…", m_done: "Готово! Перевір пропозицію AI.", m_nocred: "Кредити закінчились. Обери пакет нижче.", m_limit: "Забагато запитів. Спробуй за хвилину.", m_busy: "AI зараз зайнятий. Кредит не списано, спробуй пізніше.", m_err: "Щось пішло не так. Кредит не списано.", m_paid: "Оплата пройшла. Дякуємо!", m_cancel: "Оплату скасовано.", m_applied: "Застосовано.",
+    b_music: "Створити пісню", music_note: "Пісня (30 с) коштує {n} кредитів. Готовий трек прийде в чат з ботом.", m_music_work: "Створюю пісню… це займе до хвилини.", m_music_done: "Готово! Трек надіслано в чат з ботом.", m_music_err: "Не вдалося створити пісню. Кредити повернуто."
   },
   en: {
     hero_eyebrow: "INDEPENDENT CREATIVE TECHNOLOGY", hero_desc: "Turn ideas into music. Shape your own sound. Discover new musical worlds.", open_studio: "Open studio →",
@@ -46,7 +47,8 @@ const I18N = {
     legal: "Terms and privacy: /terms and /privacy commands in the bot",
     m_title: "Add a track title first.", m_dna: "Music DNA created.", m_saved: "Project saved on this device.", m_save_err: "Could not save.", m_none: "No saved project found.", m_loaded: "Project loaded.", m_load_err: "Could not load the project.",
     m_dna_first: "Create Music DNA first.", m_copied: "Prompt copied.", m_copy_err: "Copy failed.", m_exported: "Music passport exported.", m_cleared: "Form cleared.",
-    m_need_tg: "AI works inside Telegram. Open the studio via the bot.", m_working: "AI is working…", m_done: "Done! Check the AI suggestion.", m_nocred: "Out of credits. Choose a pack below.", m_limit: "Too many requests. Try again in a minute.", m_busy: "AI is busy right now. No credit was charged, try later.", m_err: "Something went wrong. No credit was charged.", m_paid: "Payment received. Thank you!", m_cancel: "Payment cancelled.", m_applied: "Applied."
+    m_need_tg: "AI works inside Telegram. Open the studio via the bot.", m_working: "AI is working…", m_done: "Done! Check the AI suggestion.", m_nocred: "Out of credits. Choose a pack below.", m_limit: "Too many requests. Try again in a minute.", m_busy: "AI is busy right now. No credit was charged, try later.", m_err: "Something went wrong. No credit was charged.", m_paid: "Payment received. Thank you!", m_cancel: "Payment cancelled.", m_applied: "Applied.",
+    b_music: "Create a song", music_note: "A song (30 s) costs {n} credits. The finished track arrives in your chat with the bot.", m_music_work: "Creating your song… this takes up to a minute.", m_music_done: "Done! The track was sent to your chat with the bot.", m_music_err: "Could not create the song. Credits were returned."
   },
   ru: {
     hero_eyebrow: "НЕЗАВИСИМАЯ ТВОРЧЕСКАЯ ТЕХНОЛОГИЯ", hero_desc: "Превращай идеи в музыку. Создавай собственное звучание. Открывай новые музыкальные миры.", open_studio: "Открыть студию →",
@@ -63,7 +65,8 @@ const I18N = {
     legal: "Условия и конфиденциальность: команды /terms и /privacy в боте",
     m_title: "Сначала добавь название трека.", m_dna: "Music DNA создан.", m_saved: "Проект сохранён на этом устройстве.", m_save_err: "Не удалось сохранить.", m_none: "Сохранённого проекта нет.", m_loaded: "Проект загружен.", m_load_err: "Не удалось загрузить проект.",
     m_dna_first: "Сначала создай Music DNA.", m_copied: "Промпт скопирован.", m_copy_err: "Не удалось скопировать.", m_exported: "Паспорт трека экспортирован.", m_cleared: "Форма очищена.",
-    m_need_tg: "AI работает в Telegram. Открой студию через бота.", m_working: "AI работает…", m_done: "Готово! Проверь предложение AI.", m_nocred: "Кредиты закончились. Выбери пакет ниже.", m_limit: "Слишком много запросов. Попробуй через минуту.", m_busy: "AI сейчас занят. Кредит не списан, попробуй позже.", m_err: "Что-то пошло не так. Кредит не списан.", m_paid: "Оплата прошла. Спасибо!", m_cancel: "Оплата отменена.", m_applied: "Применено."
+    m_need_tg: "AI работает в Telegram. Открой студию через бота.", m_working: "AI работает…", m_done: "Готово! Проверь предложение AI.", m_nocred: "Кредиты закончились. Выбери пакет ниже.", m_limit: "Слишком много запросов. Попробуй через минуту.", m_busy: "AI сейчас занят. Кредит не списан, попробуй позже.", m_err: "Что-то пошло не так. Кредит не списан.", m_paid: "Оплата прошла. Спасибо!", m_cancel: "Оплата отменена.", m_applied: "Применено.",
+    b_music: "Создать песню", music_note: "Песня (30 с) стоит {n} кредитов. Готовый трек придёт в чат с ботом.", m_music_work: "Создаю песню… это займёт до минуты.", m_music_done: "Готово! Трек отправлен в чат с ботом.", m_music_err: "Не удалось создать песню. Кредиты возвращены."
   }
 };
 
@@ -117,6 +120,7 @@ function applyLang() {
   $("langSwitch").value = lang;
   renderCredits();
   renderPacks();
+  renderMusic();
 }
 
 $("langSwitch").addEventListener("change", (e) => {
@@ -203,13 +207,20 @@ async function api(path, body) {
   }
 }
 
-const state = { credits: null, packs: null, ai: null };
+const state = { credits: null, packs: null, ai: null, musicEnabled: false, musicCost: 5 };
 
 function renderCredits() {
   const chip = $("creditsChip");
   if (!authed || state.credits === null) { chip.hidden = true; return; }
   chip.textContent = "✦ " + t("credits", { n: state.credits });
   chip.hidden = false;
+}
+
+function renderMusic() {
+  const on = authed && state.musicEnabled;
+  $("music").hidden = !on;
+  $("musicNote").hidden = !on;
+  if (on) $("musicNote").textContent = t("music_note", { n: state.musicCost });
 }
 
 function renderPacks() {
@@ -244,8 +255,11 @@ async function refreshMe() {
   if (r.ok) {
     state.credits = r.data.credits;
     state.packs = r.data.packs;
+    state.musicEnabled = !!r.data.musicEnabled;
+    state.musicCost = r.data.musicCost || 5;
     renderCredits();
     renderPacks();
+    renderMusic();
   }
 }
 
@@ -306,6 +320,28 @@ $("enhance").addEventListener("click", async () => {
   else if (err === "ai_busy") showToast(t("m_busy"), "error");
   else if (err === "unauthorized") showToast(t("m_need_tg"), "error");
   else showToast(t("m_err"), "error");
+});
+
+$("music").addEventListener("click", async () => {
+  if (!authed) { showToast(t("m_need_tg")); return; }
+  if (!validateTitle()) { haptic("error"); return showToast(t("m_title"), "error"); }
+  const btn = $("music");
+  btn.disabled = true;
+  showToast(t("m_music_work"));
+  const r = await api("/api/music", { project: collectProject() });
+  btn.disabled = false;
+  if (r.ok) {
+    state.credits = r.data.credits;
+    renderCredits();
+    haptic("success");
+    return showToast(t("m_music_done"), "success");
+  }
+  haptic("error");
+  const err = r.data && r.data.error;
+  if (err === "no_credits") { showToast(t("m_nocred"), "error"); $("buy").scrollIntoView({ behavior: "smooth" }); }
+  else if (err === "rate_limited") showToast(t("m_limit"), "error");
+  else if (err === "ai_busy") showToast(t("m_busy"), "error");
+  else showToast(t("m_music_err"), "error");
 });
 
 $("apply").addEventListener("click", () => {
