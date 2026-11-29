@@ -12,7 +12,6 @@ const LANG_KEY = "ifield-lang";
 const FIELDS = ["title", "genre", "mood", "bpm", "vocal", "language", "instruments", "idea", "lyrics"];
 const LANGS = ["uk", "en", "ru"];
 
-// ---------- Translations ----------
 const I18N = {
   uk: {
     hero_eyebrow: "НЕЗАЛЕЖНА ТВОРЧА ТЕХНОЛОГІЯ", hero_desc: "Перетворюй ідеї на музику. Створюй власне звучання. Відкривай нові музичні світи.", open_studio: "Відкрити студію →",
@@ -22,6 +21,7 @@ const I18N = {
     b_dna: "Створити Music DNA", b_save: "Зберегти", b_load: "Завантажити", b_reset: "Очистити",
     r_eyebrow: "ТВІЙ ТВОРЧИЙ ПЛАН", r_title: "Твій Music DNA", b_copy: "Копіювати промпт", b_share: "Поділитися", b_export: "Експорт паспорта TXT", b_ai: "Покращити з AI",
     ai_h: "Пропозиція AI", ai_idea: "Ідея", ai_instr: "Інструменти", ai_tags: "Теги стилю", b_apply: "Застосувати та оновити DNA",
+    pl_h: "Згенерований трек", b_dl_audio: "Завантажити аудіо",
     buy_eyebrow: "КРЕДИТИ", buy_title: "AI-кредити", buy_sub: "1 покращення = 1 кредит. Нові користувачі отримують 3 безкоштовні. Оплата в Telegram Stars.",
     hint_tg: "AI-покращення та кредити доступні в Telegram. Відкрий студію через бота.", b_open_tg: "Відкрити в Telegram", pack: "{c} кредитів", credits: "{n} кр.",
     w_eyebrow: "ДОСЛІДЖУЙ СВОЄ ЗВУЧАННЯ", w_title: "Музичні світи iField",
@@ -30,7 +30,8 @@ const I18N = {
     m_title: "Спочатку додай назву треку.", m_dna: "Music DNA створено.", m_saved: "Проєкт збережено на цьому пристрої.", m_save_err: "Не вдалося зберегти.", m_none: "Збереженого проєкту немає.", m_loaded: "Проєкт завантажено.", m_load_err: "Не вдалося завантажити проєкт.",
     m_dna_first: "Спочатку створи Music DNA.", m_copied: "Промпт скопійовано.", m_copy_err: "Не вдалося скопіювати.", m_exported: "Паспорт треку експортовано.", m_cleared: "Форму очищено.",
     m_need_tg: "AI працює в Telegram. Відкрий студію через бота.", m_working: "AI працює…", m_done: "Готово! Перевір пропозицію AI.", m_nocred: "Кредити закінчились. Обери пакет нижче.", m_limit: "Забагато запитів. Спробуй за хвилину.", m_busy: "AI зараз зайнятий. Кредит не списано, спробуй пізніше.", m_err: "Щось пішло не так. Кредит не списано.", m_paid: "Оплата пройшла. Дякуємо!", m_cancel: "Оплату скасовано.", m_applied: "Застосовано.",
-    b_music: "Створити пісню", music_note: "Пісня (30 с) коштує {n} кредитів. Готовий трек прийде в чат з ботом.", m_music_work: "Створюю пісню… це займе до хвилини.", m_music_done: "Готово! Трек надіслано в чат з ботом.", m_music_err: "Не вдалося створити пісню. Кредити повернуто."
+    m_blocked: "Запит порушує правила контенту або імітує реального виконавця. Кредит не списано.",
+    b_music: "Створити пісню", music_note: "Пісня коштує {n} кредитів. Готовий трек прийде в чат з ботом і з'явиться тут. Створення може зайняти до 2 хвилин, не закривай застосунок.", m_music_work: "Створюю пісню… це може зайняти до 2 хвилин.", m_music_done: "Готово! Трек доступний у плеєрі та в чаті з ботом.", m_music_err: "Не вдалося створити пісню. Кредити повернуто."
   },
   en: {
     hero_eyebrow: "INDEPENDENT CREATIVE TECHNOLOGY", hero_desc: "Turn ideas into music. Shape your own sound. Discover new musical worlds.", open_studio: "Open studio →",
@@ -40,6 +41,7 @@ const I18N = {
     b_dna: "Create Music DNA", b_save: "Save", b_load: "Load", b_reset: "Clear",
     r_eyebrow: "YOUR CREATIVE BLUEPRINT", r_title: "Your Music DNA", b_copy: "Copy prompt", b_share: "Share", b_export: "Export passport TXT", b_ai: "Improve with AI",
     ai_h: "AI suggestion", ai_idea: "Idea", ai_instr: "Instruments", ai_tags: "Style tags", b_apply: "Apply and refresh DNA",
+    pl_h: "Generated track", b_dl_audio: "Download audio",
     buy_eyebrow: "CREDITS", buy_title: "AI credits", buy_sub: "1 enhancement = 1 credit. New users get 3 free. Paid with Telegram Stars.",
     hint_tg: "AI enhancement and credits are available in Telegram. Open the studio via the bot.", b_open_tg: "Open in Telegram", pack: "{c} credits", credits: "{n} cr.",
     w_eyebrow: "EXPLORE YOUR SOUND", w_title: "iField music worlds",
@@ -48,7 +50,8 @@ const I18N = {
     m_title: "Add a track title first.", m_dna: "Music DNA created.", m_saved: "Project saved on this device.", m_save_err: "Could not save.", m_none: "No saved project found.", m_loaded: "Project loaded.", m_load_err: "Could not load the project.",
     m_dna_first: "Create Music DNA first.", m_copied: "Prompt copied.", m_copy_err: "Copy failed.", m_exported: "Music passport exported.", m_cleared: "Form cleared.",
     m_need_tg: "AI works inside Telegram. Open the studio via the bot.", m_working: "AI is working…", m_done: "Done! Check the AI suggestion.", m_nocred: "Out of credits. Choose a pack below.", m_limit: "Too many requests. Try again in a minute.", m_busy: "AI is busy right now. No credit was charged, try later.", m_err: "Something went wrong. No credit was charged.", m_paid: "Payment received. Thank you!", m_cancel: "Payment cancelled.", m_applied: "Applied.",
-    b_music: "Create a song", music_note: "A song (30 s) costs {n} credits. The finished track arrives in your chat with the bot.", m_music_work: "Creating your song… this takes up to a minute.", m_music_done: "Done! The track was sent to your chat with the bot.", m_music_err: "Could not create the song. Credits were returned."
+    m_blocked: "Request violates content rules or imitates a real artist. No credit was charged.",
+    b_music: "Create a song", music_note: "A song costs {n} credits. The finished track arrives in your bot chat and plays here. It can take up to 2 minutes, keep the app open.", m_music_work: "Creating your song… this can take up to 2 minutes.", m_music_done: "Done! Your track is ready below and in the bot chat.", m_music_err: "Could not create the song. Credits were returned."
   },
   ru: {
     hero_eyebrow: "НЕЗАВИСИМАЯ ТВОРЧЕСКАЯ ТЕХНОЛОГИЯ", hero_desc: "Превращай идеи в музыку. Создавай собственное звучание. Открывай новые музыкальные миры.", open_studio: "Открыть студию →",
@@ -58,6 +61,7 @@ const I18N = {
     b_dna: "Создать Music DNA", b_save: "Сохранить", b_load: "Загрузить", b_reset: "Очистить",
     r_eyebrow: "ТВОЙ ТВОРЧЕСКИЙ ПЛАН", r_title: "Твой Music DNA", b_copy: "Копировать промпт", b_share: "Поделиться", b_export: "Экспорт паспорта TXT", b_ai: "Улучшить с AI",
     ai_h: "Предложение AI", ai_idea: "Идея", ai_instr: "Инструменты", ai_tags: "Теги стиля", b_apply: "Применить и обновить DNA",
+    pl_h: "Сгенерированный трек", b_dl_audio: "Скачать аудио",
     buy_eyebrow: "КРЕДИТЫ", buy_title: "AI-кредиты", buy_sub: "1 улучшение = 1 кредит. Новые пользователи получают 3 бесплатных. Оплата в Telegram Stars.",
     hint_tg: "AI-улучшение и кредиты доступны в Telegram. Открой студию через бота.", b_open_tg: "Открыть в Telegram", pack: "{c} кредитов", credits: "{n} кр.",
     w_eyebrow: "ИССЛЕДУЙ СВОЁ ЗВУЧАНИЕ", w_title: "Музыкальные миры iField",
@@ -66,7 +70,8 @@ const I18N = {
     m_title: "Сначала добавь название трека.", m_dna: "Music DNA создан.", m_saved: "Проект сохранён на этом устройстве.", m_save_err: "Не удалось сохранить.", m_none: "Сохранённого проекта нет.", m_loaded: "Проект загружен.", m_load_err: "Не удалось загрузить проект.",
     m_dna_first: "Сначала создай Music DNA.", m_copied: "Промпт скопирован.", m_copy_err: "Не удалось скопировать.", m_exported: "Паспорт трека экспортирован.", m_cleared: "Форма очищена.",
     m_need_tg: "AI работает в Telegram. Открой студию через бота.", m_working: "AI работает…", m_done: "Готово! Проверь предложение AI.", m_nocred: "Кредиты закончились. Выбери пакет ниже.", m_limit: "Слишком много запросов. Попробуй через минуту.", m_busy: "AI сейчас занят. Кредит не списан, попробуй позже.", m_err: "Что-то пошло не так. Кредит не списан.", m_paid: "Оплата прошла. Спасибо!", m_cancel: "Оплата отменена.", m_applied: "Применено.",
-    b_music: "Создать песню", music_note: "Песня (30 с) стоит {n} кредитов. Готовый трек придёт в чат с ботом.", m_music_work: "Создаю песню… это займёт до минуты.", m_music_done: "Готово! Трек отправлен в чат с ботом.", m_music_err: "Не удалось создать песню. Кредиты возвращены."
+    m_blocked: "Запрос нарушает правила контента или имитирует реального исполнителя. Кредит не списан.",
+    b_music: "Создать песню", music_note: "Песня стоит {n} кредитов. Готовый трек придёт в чат с ботом и откроется здесь. Создание может занять до 2 минут, не закрывай приложение.", m_music_work: "Создаю песню… это может занять до 2 минут.", m_music_done: "Готово! Трек доступен в плеере и в чате с ботом.", m_music_err: "Не удалось создать песню. Кредиты возвращены."
   }
 };
 
@@ -77,8 +82,10 @@ const authed = !!(tg && tg.initData);
 if (tg) {
   try {
     tg.ready(); tg.expand();
-    if (tg.setHeaderColor) tg.setHeaderColor("#070b16");
-    if (tg.setBackgroundColor) tg.setBackgroundColor("#070b16");
+    const isLight = tg.colorScheme === "light" || (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
+    const bgHex = isLight ? "#f5f6fa" : "#070b16";
+    if (tg.setHeaderColor) tg.setHeaderColor(bgHex);
+    if (tg.setBackgroundColor) tg.setBackgroundColor(bgHex);
   } catch (e) { /* ignore */ }
 }
 
@@ -140,7 +147,7 @@ function showToast(message, kind = "info") {
   void toast.offsetWidth;
   toast.classList.add("show");
   clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => { toast.hidden = true; }, 3000);
+  showToast.timer = setTimeout(() => { toast.hidden = true; }, 3500);
 }
 
 const getValue = (id) => { const el = $(id); return el ? el.value.trim() : ""; };
@@ -159,7 +166,6 @@ function validateTitle() {
   return ok;
 }
 
-// Prompt stays in English on purpose: music models understand it best
 function buildPrompt(p) {
   const lines = [
     "IFIELD MUSIC LAB — MUSIC DNA", "",
@@ -185,11 +191,31 @@ function buildPrompt(p) {
 }
 
 let currentPrompt = "";
+let lastAudioUrl = "";
 
 function makeDna() {
   currentPrompt = buildPrompt(collectProject());
   $("promptOutput").textContent = currentPrompt;
   $("results").hidden = false;
+}
+
+function showAudioPlayer(base64, mime, title) {
+  try {
+    const bin = atob(base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], { type: mime || "audio/mpeg" });
+    if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
+    lastAudioUrl = URL.createObjectURL(blob);
+    const player = $("audioPlayer");
+    player.src = lastAudioUrl;
+    const dl = $("downloadAudio");
+    const ext = String(mime || "").includes("wav") ? "wav" : "mp3";
+    const safeName = (title || "ifield-track").replace(/[^\p{L}\p{N}\-_ ]/gu, "").trim().replace(/\s+/g, "-") || "ifield-track";
+    dl.href = lastAudioUrl;
+    dl.download = `${safeName}.${ext}`;
+    $("playerBox").hidden = false;
+  } catch (e) { /* track still sent to bot chat */ }
 }
 
 // ---------- API ----------
@@ -220,6 +246,7 @@ function renderMusic() {
   const on = authed && state.musicEnabled;
   $("music").hidden = !on;
   $("musicNote").hidden = !on;
+  $("audioStageNote").hidden = on;
   if (on) $("musicNote").textContent = t("music_note", { n: state.musicCost });
 }
 
@@ -244,7 +271,7 @@ function renderPacks() {
     hint.hidden = true;
   } else {
     box.hidden = true;
-    hint.hidden = authed; // inside Telegram while loading: no hint
+    hint.hidden = authed;
     $("tgLink").href = CONFIG.BOT_URL;
   }
 }
@@ -287,6 +314,11 @@ $("packs").addEventListener("click", async (e) => {
   });
 });
 
+function setBusy(busy) {
+  $("enhance").disabled = busy;
+  $("music").disabled = busy;
+}
+
 // ---------- AI enhance ----------
 $("enhance").addEventListener("click", async () => {
   if (!authed) {
@@ -296,13 +328,12 @@ $("enhance").addEventListener("click", async () => {
   }
   if (!validateTitle()) { haptic("error"); return showToast(t("m_title"), "error"); }
 
-  const btn = $("enhance");
-  btn.disabled = true;
+  setBusy(true);
   showToast(t("m_working"));
   const r = await api("/api/enhance", { project: collectProject() });
-  btn.disabled = false;
+  setBusy(false);
 
-  if (r.ok) {
+  if (r.ok && r.data && !r.data.error) {
     state.ai = r.data;
     state.credits = r.data.credits;
     renderCredits();
@@ -315,7 +346,8 @@ $("enhance").addEventListener("click", async () => {
   }
   haptic("error");
   const err = r.data && r.data.error;
-  if (err === "no_credits") { showToast(t("m_nocred"), "error"); $("buy").scrollIntoView({ behavior: "smooth" }); }
+  if (err === "content_blocked") showToast(t("m_blocked"), "error");
+  else if (err === "no_credits") { showToast(t("m_nocred"), "error"); $("buy").scrollIntoView({ behavior: "smooth" }); }
   else if (err === "rate_limited") showToast(t("m_limit"), "error");
   else if (err === "ai_busy") showToast(t("m_busy"), "error");
   else if (err === "unauthorized") showToast(t("m_need_tg"), "error");
@@ -325,20 +357,23 @@ $("enhance").addEventListener("click", async () => {
 $("music").addEventListener("click", async () => {
   if (!authed) { showToast(t("m_need_tg")); return; }
   if (!validateTitle()) { haptic("error"); return showToast(t("m_title"), "error"); }
-  const btn = $("music");
-  btn.disabled = true;
+  setBusy(true);
   showToast(t("m_music_work"));
-  const r = await api("/api/music", { project: collectProject() });
-  btn.disabled = false;
-  if (r.ok) {
+  const project = collectProject();
+  const r = await api("/api/music", { project });
+  setBusy(false);
+
+  if (r.ok && r.data && r.data.ok) {
     state.credits = r.data.credits;
     renderCredits();
+    if (r.data.audioBase64) showAudioPlayer(r.data.audioBase64, r.data.audioMime, project.title);
     haptic("success");
     return showToast(t("m_music_done"), "success");
   }
   haptic("error");
   const err = r.data && r.data.error;
-  if (err === "no_credits") { showToast(t("m_nocred"), "error"); $("buy").scrollIntoView({ behavior: "smooth" }); }
+  if (err === "content_blocked") showToast(t("m_blocked"), "error");
+  else if (err === "no_credits") { showToast(t("m_nocred"), "error"); $("buy").scrollIntoView({ behavior: "smooth" }); }
   else if (err === "rate_limited") showToast(t("m_limit"), "error");
   else if (err === "ai_busy") showToast(t("m_busy"), "error");
   else showToast(t("m_music_err"), "error");
@@ -438,6 +473,8 @@ $("musicForm").addEventListener("reset", () => {
   setTimeout(() => {
     currentPrompt = "";
     state.ai = null;
+    $("audioPlayer").pause();
+    $("playerBox").hidden = true;
     $("results").hidden = true;
     $("aiBox").hidden = true;
     $("title").classList.remove("invalid");
