@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://ifield-music-lab.qx420.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://ifield-music-lab.qx420.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#070b16" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)">
   <meta name="description" content="iField Music Lab — Your Music. Your Universe.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://i-field.github.io/ifield-music-lab/">
   <meta property="og:title" content="iField Music Lab">
   <meta property="og:description" content="Your Music. Your Universe. AI studio for track ideas and concepts.">
   <meta name="twitter:card" content="summary">
@@ -83,7 +84,7 @@
         <label class="wide"><span data-i18n="f_idea"></span>
           <textarea id="idea" rows="4" maxlength="800" data-ph="ph_idea"></textarea></label>
         <label class="wide"><span data-i18n="f_lyrics"></span>
-          <textarea id="lyrics" rows="5" data-ph="ph_lyrics"></textarea></label>
+          <textarea id="lyrics" rows="5" maxlength="1500" data-ph="ph_lyrics"></textarea></label>
       </div>
       <div class="actions">
         <button type="button" class="button primary" id="generate">✦ <span data-i18n="b_dna"></span></button>
@@ -109,6 +110,11 @@
         <button class="button" id="export" type="button" data-i18n="b_export"></button>
       </div>
       <p id="musicNote" class="muted" hidden></p>
+      <div id="playerBox" class="player-box" hidden>
+        <h3 data-i18n="pl_h"></h3>
+        <audio id="audioPlayer" controls playsinline></audio>
+        <a id="downloadAudio" class="button" download="track.mp3" data-i18n="b_dl_audio"></a>
+      </div>
       <div id="aiBox" class="ai-box" hidden>
         <h3 data-i18n="ai_h"></h3>
         <p><strong data-i18n="ai_idea"></strong><br><span id="aiIdea"></span></p>
@@ -148,7 +154,7 @@
 
   <section class="section about" id="about">
     <div class="notice"><strong data-i18n="n_strong"></strong> <span data-i18n="n_text"></span></div>
-    <p class="muted" data-i18n="n_muted"></p>
+    <p class="muted" id="audioStageNote" data-i18n="n_muted"></p>
   </section>
 </main>
 
